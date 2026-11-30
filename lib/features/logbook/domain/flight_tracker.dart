@@ -23,6 +23,11 @@ class TrackerContext {
   /// next to the measured roll so the model can be checked against the sim.
   final Map<String, dynamic> takeoffPlan, landingPlan;
 
+  /// The planner's fuel profile at block-out (distance, FL, per-phase kg
+  /// and time, weights), stored as `perf.fuelPlan` so logged burn can be
+  /// compared phase by phase with what was planned.
+  final Map<String, dynamic> fuelPlan;
+
   /// ICAO of the airport within 10 nm of the point, else null.
   final String? Function(double lat, double lon) nearestAirport;
 
@@ -41,6 +46,7 @@ class TrackerContext {
     this.alertTexts = const [],
     this.takeoffPlan = const {},
     this.landingPlan = const {},
+    this.fuelPlan = const {},
     this.nearestAirport = _noAirport,
   });
   static String? _noAirport(double a, double b) => null;
@@ -53,6 +59,13 @@ class FlightTracker {
   static const _bounceWindow = Duration(seconds: 5);
   static const _goAroundAfter = Duration(seconds: 15);
   static const _shutdownFor = Duration(seconds: 3);
+  // Before takeoff, engines must stay off this long before the flight is
+  // dropped -- a fuel-flow flicker during start/taxi must not end it.
+  static const _taxiShutdownFor = Duration(seconds: 30);
+
+  /// Id of the log dropped by the last [TrackerEvent.discarded], so the
+  /// caller can delete anything it saved for it.
+  String? discardedId;
 
   TrackerPhase phase = TrackerPhase.idle;
 
@@ -63,7 +76,7 @@ class FlightTracker {
   final Map<String, int> _alerts = {};
   final List<List<num>> _track = [];
 
-  DateTime? _lastNow, _lastSample, _airborneSince, _stoppedSince, _touchdownNow;
+  DateTime? _lastNow, _lastZ, _lastSample, _airborneSince, _stoppedSince, _touchdownNow;
   DateTime _updatedAt = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
   bool _wasOnGround = true;
   Set<String> _prevAlerts = {};
@@ -259,6 +272,17 @@ class FlightTracker {
     _r(t.mach, 3),
     fuelKg(t).round(),
     _r(t.cgPct),
+    t.tas.round(),
+    _r(t.tat),
+    t.engineFuelFlowKgH.fold<double>(0, (a, b) => a + b).round(),
+    t.reheatActive.where((r) => r).length,
+    // Bridge v6.2.0+: sim gross weight, OAT, wind from/kt, sim rate
+    // (-1 when the bridge doesn't send them, so columns stay aligned).
+    (t.grossWeightKg ?? -1).round(),
+    _r(t.oatC ?? -1),
+    (t.windDirDeg ?? -1).round(),
+    (t.windKt ?? -1).round(),
+    _r(t.simRate ?? -1),
   ];
 
   static String _stamp(DateTime z) {
@@ -277,6 +301,14 @@ class FlightTracker {
         ? 0.0
         : nowUtc.difference(_lastNow!).inMilliseconds.clamp(0, 5000) / 1000;
     _lastNow = nowUtc;
+    // Sim-time step for flight stats: at 2x-8x sim rate the wall clock
+    // under-counts distance / supersonic / reheat time. Fall back to the
+    // wall step when the sim clock jumps (time sync, pause, slew).
+    final zStep = _lastZ == null
+        ? null
+        : z.difference(_lastZ!).inMilliseconds / 1000;
+    _lastZ = z;
+    final simDt = zStep != null && zStep > 0 && zStep <= 60 ? zStep : dt;
     final wasOnGround = _wasOnGround;
     _wasOnGround = t.onGround;
     _updatedAt = nowUtc;
@@ -301,6 +333,12 @@ class FlightTracker {
         fuelBlockOutKg: fuelKg(t),
         finalReserveKg: ctx.finalReserveKg,
         zfwKg: ctx.zfwKg,
+        perf: {
+          // Distance / supersonic / reheat totals use sim time (see
+          // recomputeStatsFromTrack for logs written before that).
+          'simTimeStats': true,
+          if (ctx.fuelPlan.isNotEmpty) 'fuelPlan': ctx.fuelPlan,
+        },
       );
       _track.add(_point(t, z));
       _lastSample = nowUtc;
@@ -316,9 +354,9 @@ class FlightTracker {
     _prevAlerts = alertsNow;
     if (t.mach > _maxMach) _maxMach = t.mach;
     if (t.altitude > _maxAlt) _maxAlt = t.altitude;
-    if (t.mach >= 1) _ssSec += dt;
-    if (t.reheatActive.any((r) => r)) _rhSec += dt;
-    if (!t.onGround) _dist += t.gs * dt / 3600;
+    if (t.mach >= 1) _ssSec += simDt;
+    if (t.reheatActive.any((r) => r)) _rhSec += simDt;
+    if (!t.onGround) _dist += t.gs * simDt / 3600;
     if (running && nowUtc.difference(_lastSample!) >= _sampleEvery) {
       _track.add(_point(t, z));
       _lastSample = nowUtc;
@@ -328,12 +366,19 @@ class FlightTracker {
 
     switch (phase) {
       case TrackerPhase.taxiOut:
-        if (!running && t.onGround) {
-          _reset();
-          return TrackerEvent.discarded;
+        if (running || !t.onGround) {
+          _stoppedSince = null;
+        } else {
+          _stoppedSince ??= nowUtc;
+          if (nowUtc.difference(_stoppedSince!) >= _taxiShutdownFor) {
+            discardedId = _base!.id;
+            _reset();
+            return TrackerEvent.discarded;
+          }
         }
         if (wasOnGround && !t.onGround && t.ias > 80) {
           phase = TrackerPhase.airborne;
+          _stoppedSince = null;
           _patch({
             'takeoff': z,
             'fuelTakeoffKg': fuelKg(t),

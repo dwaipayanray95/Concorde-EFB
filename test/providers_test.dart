@@ -91,7 +91,7 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      container.read(plannedDistanceProvider.notifier).set(3900);
+      container.read(plannedDistanceProvider.notifier).set(5000);
       container.read(finalReserveFuelProvider.notifier).set(15000);
       expect(container.read(weightsProvider).overCapacity, isTrue);
       expect(container.read(fuelEnduranceProvider).sufficient, isFalse);

@@ -138,6 +138,14 @@ SIMVARS = [
     ("tank_center3", "FUEL TANK CENTER3 LEVEL", "percent over 100"),
     ("visor", "LEADING EDGE FLAPS LEFT PERCENT", "percent over 100"),
     ("on_ground", "SIM ON GROUND", "bool"),
+    # Fuel-model calibration (logbook): real loaded weight, outside air,
+    # wind and sim rate -- burn depends on weight and ISA deviation, and
+    # wind turns ground miles into air miles.
+    ("weight", "TOTAL WEIGHT", "pounds"),
+    ("oat", "AMBIENT TEMPERATURE", "celsius"),
+    ("wind_dir", "AMBIENT WIND DIRECTION", "degrees"),
+    ("wind_kt", "AMBIENT WIND VELOCITY", "knots"),
+    ("sim_rate", "SIMULATION RATE", "number"),
 ]
 for _i in range(1, 5):
     SIMVARS += [
@@ -392,6 +400,8 @@ class TelemetryBuilder:
                 "heading": g("hdg") % 360.0, "vs": vs, "pitch": pitch, "roll": -g("bank"),  # sim bank is positive LEFT; app uses + = right
                 "latitude": g("lat"), "longitude": g("lon"), "gForce": g_force,
                 "gearPosition": g("gear"), "flapsPosition": g("flaps"), "zuluTime": zulu_str,
+                "grossWeightKg": g("weight") * LB_TO_KG, "oatC": g("oat"),
+                "windDirDeg": g("wind_dir") % 360.0, "windKt": g("wind_kt"), "simRate": g("sim_rate"),
             },
             "concorde": {
                 "mach": g("mach"), "tat": g("tat"),

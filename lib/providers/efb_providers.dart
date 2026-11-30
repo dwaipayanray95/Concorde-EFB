@@ -539,7 +539,39 @@ final alternateStatusProvider = Provider<AlternateStatus>((ref) {
 final missionProfileProvider = Provider<CruiseMissionProfile>((ref) {
   final distance = ref.watch(plannedDistanceProvider);
   final cruiseFL = ref.watch(cruiseFLProvider);
-  return ConcordeLogic.buildCruiseMissionProfile(distance, cruiseFL);
+  final taxiKg = ref.watch(taxiFuelProvider);
+  final contingencyPct = ref.watch(contingencyPctProvider);
+  final finalReserveKg = ref.watch(finalReserveFuelProvider);
+  final alternateNm = ref.watch(alternateDistanceProvider);
+  final paxKg = ref.watch(paxWeightProvider);
+  final extraKg = ref.watch(extraFuelProvider);
+  // Trip fuel depends on takeoff weight (Mach 2 weight term) and takeoff
+  // weight on trip fuel: start at the reference weights, then refine
+  // with the resulting TOW (3 passes converge to well under 100 kg).
+  var p = ConcordeLogic.buildCruiseMissionProfile(distance, cruiseFL);
+  for (var i = 0; i < 3; i++) {
+    final block = ConcordeLogic.blockFuelKg(
+      BlockFuelInputs(
+        tripKg: p.tripKg,
+        taxiKg: taxiKg,
+        contingencyPct: contingencyPct,
+        finalReserveKg: finalReserveKg,
+        alternateNm: alternateNm,
+      ),
+    );
+    final tow = ConcordeLogic.computeWeights(
+      paxKg: paxKg,
+      plannedFuelKg: block.blockKg + extraKg,
+      taxiKg: block.taxiKg,
+      tripKg: p.tripKg,
+    ).tow;
+    p = ConcordeLogic.buildCruiseMissionProfile(
+      distance,
+      cruiseFL,
+      towKg: tow,
+    );
+  }
+  return p;
 });
 
 final fuelBreakdownProvider = Provider<BlockFuelBreakdown>((ref) {

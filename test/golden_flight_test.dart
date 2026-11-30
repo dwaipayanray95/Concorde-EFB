@@ -2,12 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:concorde_efb/core/concorde_logic.dart';
 import 'package:concorde_efb/core/concorde_constants.dart';
 import 'package:concorde_efb/models/concorde_models.dart';
+import 'package:concorde_efb/providers/efb_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Golden sectors: the phase model must reproduce published real-world
-/// Concorde figures. LHR-JFK (BA001): ~3,150 nm flown, ~3h15 airborne,
-/// ~70-78 t trip fuel, ~92-95 t block with reserves; whole-flight average
-/// burn ~20-24 t/h; about a quarter to a third of the fuel used to reach
-/// Mach 2.
+/// Golden sectors: the phase model must reproduce what the DC Designs
+/// Concorde actually burns in the sim (calibrated from logged flights,
+/// Nov 2026). The sim is more economical than the published BA figures
+/// (~71 t LHR-JFK): Mach 2 cruise ~13-14 kg/nm, ~14 t to reach Mach 2 at
+/// the cruise FL. LHR-JFK, 3,150 nm flown: ~54 t trip, ~3h10 airborne.
+/// Replayed against the logbook, Mach 2 sectors come out ~+7% (worst
+/// -9%), subsonic ~+9% -- keep that slightly conservative bias.
 void main() {
   group('Golden: EGLL-KJFK at FL590 (3,150 nm flown)', () {
     final p = ConcordeLogic.buildCruiseMissionProfile(3150, 590);
@@ -15,26 +19,28 @@ void main() {
     test('is a supersonic profile reaching the selected FL', () {
       expect(p.supersonic, isTrue);
       expect(p.flCappedForDistance, isFalse);
-      expect(p.initialCruiseFl, 500);
+      expect(p.initialCruiseFl, 590);
       expect(p.targetCruiseFl, 590);
     });
 
-    test('trip fuel 68-78 t', () {
-      expect(p.tripKg, inInclusiveRange(68000, 78000));
+    test('trip fuel 50-60 t', () {
+      expect(p.tripKg, inInclusiveRange(50000, 60000));
     });
 
     test('airborne time 3h00-3h25', () {
       expect(p.totalTimeH, inInclusiveRange(3.0, 3.42));
     });
 
-    test('average burn 20-24 t/h', () {
-      expect(p.tripKg / p.totalTimeH, inInclusiveRange(20000, 24000));
+    test('average burn 15-19 t/h', () {
+      expect(p.tripKg / p.totalTimeH, inInclusiveRange(15000, 19000));
     });
 
-    test('fuel to Mach 2 is 20-35% of tank capacity', () {
-      final toMach2 = p.climbKg + p.accelKg;
-      final cap = ConcordeConstants.weights.fuelCapacityKg;
-      expect(toMach2 / cap, inInclusiveRange(0.20, 0.35));
+    test('fuel to Mach 2 at cruise FL is 14-18 t (logged ~14 t)', () {
+      expect(p.climbKg + p.accelKg, inInclusiveRange(14000, 18000));
+    });
+
+    test('Mach 2 cruise burn 12.5-14.5 kg/nm (logged ~13.7)', () {
+      expect(p.avgCruiseBurnKgPerNm, inInclusiveRange(12.5, 14.5));
     });
 
     test('Mach 2 cruise TAS ~1,170 kt', () {
@@ -51,7 +57,7 @@ void main() {
           alternateNm: 160,
         ),
       );
-      expect(block.blockKg, inInclusiveRange(88000, 95681));
+      expect(block.blockKg, inInclusiveRange(68000, 82000));
       // Alternate leg: subsonic ~160 nm + missed approach -> ~5-9 t.
       expect(block.alternateKg, inInclusiveRange(4500, 9000));
     });
@@ -88,7 +94,43 @@ void main() {
 
     test('trip fuel stays below tank capacity', () {
       expect(p.tripKg, lessThan(ConcordeConstants.weights.fuelCapacityKg));
-      expect(p.tripKg, greaterThan(78000));
+      expect(p.tripKg, greaterThan(58000));
+    });
+  });
+
+  group('Mach 2 weight term', () {
+    test('heavier takeoff burns more; reference weight ~ unscaled', () {
+      double trip(double? tow) =>
+          ConcordeLogic.buildCruiseMissionProfile(3150, 590, towKg: tow).tripKg;
+      expect(trip(185000), greaterThan(trip(150000)));
+      expect(trip(150000), greaterThan(trip(120000)));
+      // TOW that puts the cruise near the 126 t reference changes little.
+      expect(trip(155000), closeTo(trip(null), 3000));
+    });
+
+    test('subsonic profiles ignore weight (no logged data)', () {
+      double trip(double tow) =>
+          ConcordeLogic.buildCruiseMissionProfile(300, 290, towKg: tow).tripKg;
+      expect(trip(185000), trip(110000));
+    });
+
+    test('planner LHR-JFK, full pax: TOW-iterated trip 52-62 t', () {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      c.read(plannedDistanceProvider.notifier).set(3150);
+      c.read(cruiseFLProvider.notifier).set(590, 'W');
+      final p = c.read(missionProfileProvider);
+      final w = c.read(weightsProvider);
+      expect(p.supersonic, isTrue);
+      expect(p.tripKg, inInclusiveRange(52000, 62000));
+      expect(w.tow, inInclusiveRange(140000, 175000));
+      // Converged: rebuilding at the resulting TOW gives the same trip.
+      final again = ConcordeLogic.buildCruiseMissionProfile(
+        3150,
+        590,
+        towKg: w.tow,
+      ).tripKg;
+      expect(again, closeTo(p.tripKg, 150));
     });
   });
 

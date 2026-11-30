@@ -65,6 +65,11 @@ class TelemetryModel {
   /// VS while still on the ground can't false-trigger flight logging).
   final bool onGround;
 
+  /// Sim TOTAL WEIGHT (kg), outside air temperature (C), wind (from, deg
+  /// true / kt) and SIMULATION RATE. Null from bridges older than v6.2.0.
+  /// Logged for fuel-model calibration.
+  final double? grossWeightKg, oatC, windDirDeg, windKt, simRate;
+
   TelemetryModel({
     required this.timestamp,
     required this.altitude,
@@ -103,6 +108,11 @@ class TelemetryModel {
     required this.touchdownPitch,
     required this.touchdownGForce,
     this.onGround = false,
+    this.grossWeightKg,
+    this.oatC,
+    this.windDirDeg,
+    this.windKt,
+    this.simRate,
   }) : altitudeIndicated = altitudeIndicated ?? altitude;
 
   /// Gear extension 0-100 %. The bridge sends MSFS's "percent over 100"
@@ -250,6 +260,11 @@ class TelemetryModel {
       touchdownPitch: (events['touchdownPitch'] ?? 0.0).toDouble(),
       touchdownGForce: (events['touchdownGForce'] ?? 0.0).toDouble(),
       onGround: events['onGround'] ?? false,
+      grossWeightKg: (basic['grossWeightKg'] as num?)?.toDouble(),
+      oatC: (basic['oatC'] as num?)?.toDouble(),
+      windDirDeg: (basic['windDirDeg'] as num?)?.toDouble(),
+      windKt: (basic['windKt'] as num?)?.toDouble(),
+      simRate: (basic['simRate'] as num?)?.toDouble(),
     );
   }
 
@@ -272,6 +287,11 @@ class TelemetryModel {
         'gearPosition': gearPosition,
         'flapsPosition': flapsPosition,
         'zuluTime': zuluTime,
+        'grossWeightKg': ?grossWeightKg,
+        'oatC': ?oatC,
+        'windDirDeg': ?windDirDeg,
+        'windKt': ?windKt,
+        'simRate': ?simRate,
       },
       'concorde': {
         'mach': mach,

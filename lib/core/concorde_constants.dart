@@ -49,13 +49,16 @@ class _Fuel {
   const _Fuel();
 
   // ---------------------------------------------------------------------
-  // Phase model (4 engines combined). Calibrated so a full LHR-JFK sector
-  // (~3,150 nm flown) lands at ~70-75 t trip fuel / ~3h10 airborne, which
-  // matches published averages (~20-22 t/h whole-flight burn, "about a
-  // quarter to a third of the fuel used to reach Mach 2", 95.7 t capacity
-  // arriving with ~10-15 t). Sources: concordesst.com powerplant tables,
-  // BA Concorde Flying Manual / DC Designs manual worked examples,
-  // published BA/AF block figures. Indicative, not certified data.
+  // Phase model (4 engines combined). Supersonic phases are calibrated to
+  // logged DC Designs Concorde flights (EFB logbook, Nov 2026: 10 Mach 2
+  // sectors, 3 with per-point fuel). Measured in the sim:
+  //   takeoff -> M0.95 (~FL285): ~9 min, ~65 nm, ~4.9 t
+  //   M0.95 -> level at Mach 2 cruise FL: ~16 min, ~245 nm, ~9.1 t
+  //   Mach 2 cruise at FL580-600: ~16 t/h (13.7 kg/nm); FL600+: ~14.5 t/h
+  //   TOD -> touchdown: ~185 nm, ~3.3 t
+  // Takeoff/climb and descent figures are deliberately left a little high
+  // (subsonic sectors replay at ~+9%, Mach 2 sectors at ~+7%) so the plan
+  // errs on the safe side. Refit from exported logbook data, not guesses.
   // ---------------------------------------------------------------------
 
   /// Engines at ground idle (4 x ~1,100 kg/h) -- taxi and Flight Monitor
@@ -69,21 +72,32 @@ class _Fuel {
   /// added to the departure climb only (not to an alternate climb-out).
   final double takeoffAllowanceKg = 2000.0;
 
-  /// Transonic acceleration M0.95 -> M2.0 (reheat on to ~M1.7, then
-  /// max-dry climb). Average over the whole phase at altitude -- full
-  /// sea-level reheat (~90 t/h) is far higher than what the engines can
-  /// burn at FL280-FL500, so the sea-level figure is NOT used here.
-  final double transonicAccelFuelFlowKgH = 60000.0;
+  /// Transonic acceleration M0.95 -> Mach 2 AND the climb to the cruise
+  /// FL (reheat on to ~M1.7, then max-dry climb). Logged average ~34 t/h
+  /// over ~16 min (9.1 t). Full sea-level reheat (~90 t/h) is far higher
+  /// than what the engines burn at altitude, so it is NOT used here.
+  final double transonicAccelFuelFlowKgH = 34000.0;
 
   /// Full-reheat sea-level figure (4 x 22,500 kg/h) -- only used by the
   /// live Flight Monitor when reheat is actually lit.
   final double reheatFuelFlowKgH = 90000.0;
 
-  /// Steady Mach 2 supercruise. Heavy/low at the start of cruise
-  /// (~21 t/h at FL500), light/high at the end (~17.5 t/h at FL600;
-  /// published "~4,800 US gal/h" at FL600 ~= 14.5-18 t/h).
+  /// Steady Mach 2 cruise, interpolated by FL. Logged: ~16.1 t/h at
+  /// FL580-600, ~14.5 t/h above FL600, 20+ t/h below FL560 (where the
+  /// sim is still climbing at Mach 2).
   final double supersonicCruiseFuelFlowKgHAtFl500 = 21000.0;
-  final double supersonicCruiseFuelFlowKgHAtFl600 = 17500.0;
+  final double supersonicCruiseFuelFlowKgHAtFl600 = 15000.0;
+
+  /// Weight term for the Mach 2 phases (applied when the planner passes a
+  /// takeoff weight). The flows above were measured at these average
+  /// weights; burn scales as (W / ref)^exponent. Logged cruise data
+  /// (118-135 t) gives ~0.6 over a narrow range; Breguet theory (constant
+  /// L/D) gives 1.0. 1.0 is used so heavy sectors -- beyond the logged
+  /// range -- err on the side of more fuel. Refit once heavy flights with
+  /// the sim's own TOTAL WEIGHT are logged.
+  final double mach2CruiseRefWeightKg = 126000.0;
+  final double mach2AccelRefWeightKg = 140000.0;
+  final double mach2WeightExponent = 1.0;
 
   /// Subsonic cruise (M0.95, FL250-FL390): Concorde is inefficient
   /// subsonic -- ~15 t/h at ~550 kt TAS ~= 27 kg/nm.

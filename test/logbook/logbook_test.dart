@@ -179,9 +179,55 @@ void main() {
   test('shutdown before takeoff discards', () {
     final tr = FlightTracker();
     feed(tr, frame(0), 0);
-    expect(feed(tr, frame(10, engines: false), 10), TrackerEvent.discarded);
+    final id = tr.current!.id;
+    expect(feed(tr, frame(10, engines: false), 10), isNull);
+    expect(feed(tr, frame(39, engines: false), 39), isNull);
+    expect(feed(tr, frame(40, engines: false), 40), TrackerEvent.discarded);
+    expect(tr.discardedId, id);
     expect(tr.current, isNull);
     expect(tr.phase, TrackerPhase.idle);
+  });
+
+  test('fuel-flow flicker before takeoff keeps the same flight', () {
+    final tr = FlightTracker();
+    expect(feed(tr, frame(0), 0), TrackerEvent.blockOut);
+    final id = tr.current!.id;
+    for (var s = 5; s < 120; s += 5) {
+      // Engines read "off" for a few seconds every so often.
+      expect(feed(tr, frame(s, engines: s % 20 != 0), s), isNull);
+    }
+    expect(tr.phase, TrackerPhase.taxiOut);
+    expect(tr.current!.id, id);
+    expect(
+      feed(tr, frame(130, ground: false, ias: 160, alt: 300), 130),
+      TrackerEvent.takeoff,
+    );
+    expect(tr.current!.id, id);
+  });
+
+  test('sim rate: distance and supersonic time follow sim time', () {
+    final tr = FlightTracker();
+    // 4x sim rate: 4 s of sim time per wall second.
+    TrackerEvent? f4(TelemetryModel t, int simSec) => tr.update(
+      t,
+      _t0.add(Duration(milliseconds: simSec * 250)),
+      const TrackerContext(
+        callSign: 'BAW1',
+        fuelPlan: {'tripKg': 54000, 'distanceNm': 3150},
+      ),
+    );
+    f4(frame(0), 0);
+    f4(frame(4, ground: false, ias: 160, alt: 300, gs: 160), 4);
+    for (var s = 8; s <= 3608; s += 4) {
+      f4(frame(s, ground: false, alt: 58000, gs: 1170, mach: 2.02), s);
+    }
+    final l = tr.current!;
+    // 1 h of sim time at 1,170 kt; wall time was only 15 min.
+    expect(l.distanceNm, closeTo(1170, 5));
+    expect(l.supersonicSec, closeTo(3600, 5));
+    expect(l.perf['fuelPlan'], {'tripKg': 54000, 'distanceNm': 3150});
+    expect(l.perf['simTimeStats'], isTrue);
+    expect(l.track.last.length, 19);
   });
 
   test('go-around discards touchdown', () {

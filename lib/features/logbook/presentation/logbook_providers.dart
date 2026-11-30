@@ -14,6 +14,7 @@ import '../../flight_monitor/data/models/telemetry_model.dart';
 import '../data/flight_log.dart';
 import '../data/logbook_repository.dart';
 import '../domain/flight_tracker.dart';
+import '../domain/log_migrations.dart';
 
 final logbookRepositoryProvider = Provider((ref) => LogbookRepository());
 
@@ -26,9 +27,38 @@ class LogbookNotifier extends AsyncNotifier<List<FlightLog>> {
   LogbookRepository get _repo => ref.read(logbookRepositoryProvider);
 
   @override
-  Future<List<FlightLog>> build() {
-    if (ref.watch(loggingEnabledProvider)) _watchDir();
-    return _repo.list();
+  Future<List<FlightLog>> build() async {
+    final logging = ref.watch(loggingEnabledProvider);
+    if (logging) _watchDir();
+    final logs = await _repo.list();
+    if (!logging) return logs;
+    // Older versions saved a log at engine start and never removed it when
+    // the engines stopped before takeoff, leaving empty "flights". The
+    // tracker now only saves once airborne, so any log without a takeoff on
+    // the sim PC is one of those leftovers.
+    final junk = logs.where((l) => l.takeoff == null).toList();
+    for (final l in junk) {
+      try {
+        await _repo.delete(l.id);
+      } catch (_) {}
+    }
+    // One-time fix for logs whose distance / supersonic time were summed
+    // on the wall clock (under-counted at sim rate > 1x).
+    final now = DateTime.now().toUtc();
+    final out = <FlightLog>[];
+    for (final l in logs) {
+      if (l.takeoff == null) continue;
+      final fixed = recomputeStatsFromTrack(l, now);
+      if (fixed != null) {
+        try {
+          await _repo.save(fixed);
+          out.add(fixed);
+          continue;
+        } catch (_) {}
+      }
+      out.add(l);
+    }
+    return out;
   }
 
   /// Desktop: the bridge writes logs the phone edited straight into the
@@ -104,13 +134,55 @@ class FlightTrackerNotifier extends Notifier<FlightLog?> {
 
   void _feed(TelemetryModel t) {
     final ev = _tracker.update(t, DateTime.now().toUtc(), _context(t));
+    if (ev == TrackerEvent.discarded) {
+      final id = _tracker.discardedId;
+      if (id != null) unawaited(ref.read(logbookProvider.notifier).delete(id));
+      return;
+    }
     final log = _tracker.current;
     if (ev == null || log == null) return;
     if (ev == TrackerEvent.touchdown) state = log;
     if (ev == TrackerEvent.goAround) state = null;
-    if (ev != TrackerEvent.discarded) {
+    // Only flights that actually left the ground are logged: engine starts
+    // and taxi-only sessions never reach the logbook.
+    if (log.takeoff != null) {
       unawaited(ref.read(logbookProvider.notifier).upsert(log));
     }
+  }
+
+  /// Planner fuel snapshot (see `TrackerContext.fuelPlan`).
+  Map<String, dynamic> _fuelPlan(CruiseMissionProfile m) {
+    final b = ref.read(fuelBreakdownProvider);
+    final w = ref.read(weightsProvider);
+    int r(double v) => v.round();
+    double h(double v) => double.parse(v.toStringAsFixed(3));
+    return {
+      'distanceNm': r(ref.read(plannedDistanceProvider)),
+      'selectedFl': m.selectedCruiseFl,
+      'targetFl': m.targetCruiseFl,
+      'supersonic': m.supersonic,
+      'climbKg': r(m.climbKg),
+      'climbH': h(m.climb.timeH),
+      'climbNm': r(m.climb.distNm),
+      'accelKg': r(m.accelKg),
+      'accelH': h(m.accel.timeH),
+      'accelNm': r(m.accel.distNm),
+      'cruiseKg': r(m.cruiseKg),
+      'cruiseH': h(m.cruise.timeH),
+      'cruiseNm': r(m.cruise.distNm),
+      'descentKg': r(m.descentKg),
+      'descentH': h(m.descent.timeH),
+      'descentNm': r(m.descent.distNm),
+      'tripKg': r(m.tripKg),
+      'timeH': h(m.totalTimeH),
+      'taxiKg': r(b.taxiKg),
+      'contingencyKg': r(b.contingencyKg),
+      'alternateKg': r(b.alternateKg),
+      'finalReserveKg': r(b.finalReserveKg),
+      'blockKg': r(b.blockKg),
+      'towKg': r(w.tow),
+      'lwKg': r(w.lw),
+    };
   }
 
   TrackerContext _context(TelemetryModel t) {
@@ -129,6 +201,7 @@ class FlightTrackerNotifier extends Notifier<FlightLog?> {
       finalReserveKg: ref.read(fuelBreakdownProvider).finalReserveKg,
       zfwKg: ref.read(weightsProvider).zfw,
       alertTexts: [for (final a in ref.read(liveAlertsProvider)) a.text],
+      fuelPlan: _fuelPlan(mission),
       takeoffPlan: _plan(
         icao: ref.read(departureIcaoProvider),
         runway: ref.read(departureRunwayProvider),

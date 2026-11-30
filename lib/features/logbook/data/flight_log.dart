@@ -32,8 +32,10 @@ class FlightLog {
   /// Alert text -> times it newly appeared during the flight.
   final Map<String, int> alerts;
 
-  /// `[epochSec, lat, lon, altFt, gsKt, iasKt, vsFpm, mach, fuelKg, cgPct]`
-  /// every 5 s (older logs only have the first five).
+  /// `[epochSec, lat, lon, altFt, gsKt, iasKt, vsFpm, mach, fuelKg, cgPct,
+  /// tasKt, tatC, fuelFlowKgH, reheatsLit, grossWeightKg, oatC, windDirDeg,
+  /// windKt, simRate]` every 5 s wall time (older logs only have the first
+  /// 5 / 10 / 14; -1 = not sent by the bridge). epochSec is sim zulu time.
   final List<List<num>> track;
 
   /// Measured performance vs what the planner predicted, for validating

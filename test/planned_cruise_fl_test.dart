@@ -11,10 +11,11 @@ void main() {
   });
 
   test('borderline sector: lower supersonic FL that still fits', () {
-    final fl = ConcordeLogic.plannedCruiseFl(580, direction: 'E');
+    final fl = ConcordeLogic.plannedCruiseFl(620, direction: 'E');
     expect(fl, greaterThanOrEqualTo(410));
+    expect(fl, lessThan(570));
     expect(
-      580,
+      620,
       greaterThanOrEqualTo(ConcordeLogic.minSupersonicDistanceNm(fl)),
     );
   });

@@ -87,14 +87,16 @@ Note: the polyline is shorter than SimBrief's route distance because SimBrief in
 
 ## 5. Fuel and trip
 
-Trip fuel is the sum of phase burns. Each phase is **fuel flow x time**, with time = distance / ground speed. **Still air is assumed**: no wind is included in trip time or trip fuel.
+Trip fuel is the sum of phase burns. The Mach 2 phases are calibrated against flights logged in the DC Designs Concorde (EFB logbook): in the sim, take-off to M0.95 burns ~4.9 t, M0.95 to Mach 2 at the cruise level ~9.1 t over ~16 min and ~245 NM, Mach 2 cruise at FL580-600 ~16 t/h (~13.7 kg per NM), and top of descent to touchdown ~3.3 t. Replayed against those logs, the model lands ~5 % high on Mach 2 sectors and ~9 % high on subsonic ones, on purpose.
+
+**Weight:** the Mach 2 acceleration and cruise burns scale with aircraft weight, (W / reference)^1.0, with the reference at the logged average (140 t at the start of the acceleration, 126 t in cruise). The weight is tracked down from the planned take-off weight as fuel burns. Because trip fuel and take-off weight depend on each other, the planner runs the calculation three times. Subsonic phases are not weight-scaled (no logged data yet). Each phase is **fuel flow x time**, with time = distance / ground speed. **Still air is assumed**: no wind is included in trip time or trip fuel.
 
 | Phase | Assumption | Fuel flow (4 engines) |
 |---|---|---|
 | Take-off allowance | 2,000 kg, added to departure only | (reheat roll and initial climb) |
 | Subsonic climb | 2,000 ft/min average, 360 kt ground speed, to FL240 | 26,000 kg/h |
-| Transonic acceleration | 16 min, 220 NM, FL240 to FL500 | 60,000 kg/h |
-| Mach 2 cruise-climb | Equal distance in 20 FL steps from FL500 to the selected level. True airspeed ~1,170 kt | 21,000 kg/h at FL500, tapering linearly to 17,500 kg/h at FL600 |
+| Transonic acceleration + climb to cruise level | 16 min, 245 NM, M0.95 at ~FL240 to Mach 2 level at the selected FL | 34,000 kg/h |
+| Mach 2 cruise | Flown at the selected level. True airspeed ~1,170 kt | 21,000 kg/h at FL500, tapering linearly to 15,000 kg/h at FL600 |
 | Subsonic cruise (below FL410) | M0.95 | 15,000 kg/h |
 | Descent and approach | Distance = altitude / 300 + 30 NM. Ground speed 480 kt above FL410, 330 kt below | 8,500 kg/h |
 
@@ -109,7 +111,7 @@ Other fuel figures:
 - **Block fuel** = trip + taxi + contingency + alternate + final reserve. Extra fuel is added on top.
 - **Capacity:** fuel above 95,681 kg can't be loaded. The app flags an over-capacity NO-GO.
 
-**Golden test:** an LHR-JFK sector of about 3,150 NM should give roughly 71 t trip fuel and about 3 h 13 min. This is checked by `test/golden_flight_test.dart`. If you change any fuel constant, that test must still pass.
+**Golden test:** an LHR-JFK sector of about 3,150 NM should give roughly 54 t trip fuel and about 3 h 10 min (what the DC Designs Concorde burns; the real BA figure was ~71 t). This is checked by `test/golden_flight_test.dart`. If you change any fuel constant, that test must still pass.
 
 **Endurance:** trip fuel lasts the trip time. Any fuel left over is converted to time at 12,000 kg/h. The app shows endurance, the time required (trip + contingency + alternate + reserve at holding rate), and a NO-GO if endurance falls short.
 

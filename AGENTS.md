@@ -14,7 +14,7 @@ no `src/ConcordeEFB.tsx` or `src-tauri/` in this codebase anymore — do not loo
 - Framework: Flutter (Dart), single codebase for Desktop (Windows primary, macOS packaging
   present), Mobile (Android, with AdMob), and Web (GitHub Pages, static marketing/changelog only).
 - State management: `flutter_riverpod` (v3, `Notifier`/`NotifierProvider` style).
-- Current version: `6.1.1+113` in `pubspec.yaml` (`version: name+buildNumber`). Keep this and the
+- Current version: `6.2.0+115` in `pubspec.yaml` (`version: name+buildNumber`). Keep this and the
   `public/changelog/entries.json` in sync — README no longer carries its own changelog, it just
   links to that page.
 - **Versioning rule (mandatory for every agent):** every change that alters user-visible behavior
@@ -68,11 +68,14 @@ the sim this app targets) gives a number, it wins; the code comments cite it. Co
   capacity); ramp = ZFW + FOB; TOW = ramp - taxi; LW = TOW - trip.
 - Trip fuel (`buildCruiseMissionProfile`) = sum of phases, each fuel flow x phase time:
   takeoff allowance 2 t + subsonic climb to FL240 (manual: reheat on at FL240/M0.95, off at M1.7) (26 t/h, 2,000 fpm, 360 kt GS) -> transonic accel
-  FL280->FL500 (16 min, 220 nm, 60 t/h) -> Mach 2.04 cruise-climb FL500->selected FL (TAS ~1,170 kt;
-  21 t/h at FL500 tapering to 17.5 t/h at FL600) -> decel/descent (3 nm/1000 ft + 30 nm, 8.5 t/h).
+  + climb to the selected FL (16 min, 245 nm, 34 t/h) -> Mach 2.04 cruise AT the selected FL (TAS ~1,170 kt;
+  21 t/h at FL500 tapering to 15 t/h at FL600) -> decel/descent (3 nm/1000 ft + 30 nm, 8.5 t/h).
+  Mach 2 phases are fitted to logged DC Designs flights (v6.2.0); climb/descent left slightly high on purpose.
+  Mach 2 accel + cruise burn x (W/ref)^1.0 (refs 140 t / 126 t, `mach2*` constants) when `towKg` is passed;
+  `missionProfileProvider` iterates trip <-> TOW 3 times. Subsonic phases are not weight-scaled.
   Below FL410 (or if the sector is too short for supersonic) the profile is subsonic M0.95 at 15 t/h,
-  with the FL capped to what the distance allows. Golden test: LHR-JFK 3,150 nm -> ~71 t, ~3h13
-  (`test/golden_flight_test.dart`). Keep it passing when touching any fuel constant.
+  with the FL capped to what the distance allows. Golden test: LHR-JFK 3,150 nm -> ~54 t, ~3h10 (sim-calibrated)
+  (`test/golden_flight_test.dart`). Keep it passing when touching any fuel constant; refit from logbook data.
 - Alternate fuel = subsonic diversion profile (no takeoff allowance) + 1 t missed approach.
   Endurance: trip lasts the ETE, the rest burns at 12 t/h holding; required = ETE + reserves at holding.
 - **Distances are always ROUTE distances (owner rule).** Never use the airport-to-airport great
@@ -321,6 +324,9 @@ pipeline (APK/DMG/Windows EXE via Inno Setup).
 
 - v5.24.0: physics runway model (`runwayLengthCorrectionFactor`: density ratio from pressure altitude + OAT, CS-25.105 factored wind on lift-off/VREF TAS, multiplicative; constants + sources in `ConcordeConstants.runway`), `RunwayFeasibility.marginal` (< 15% spare -> dispatch caution + amber text), 155 t no-reheat gate removed (caution instead). Logbook `FlightLog.perf` (`takeoff`/`landing`: measured roll from takeoff thrust -- reheat or mean throttle >= 60% -- to lift-off with 1 s trace, landing roll touchdown -> 30 kt, plus the planner snapshot from `TrackerContext.takeoffPlan/landingPlan`); track points gained ias/vs/mach/fuel/cg; Performance card + per-flight EXPORT FLIGHT DATA. Use exported logs to refit `thrustLapseExponent` / bases.
 - v5.25.0: Wi-Fi telemetry and logbook sync for Mac devices (macOS classified as remote client platform in `lan_link.dart`, network entitlements and usage description in `macos/Runner/Release.entitlements` and `Info.plist`), merged inline connection header in `FmToolbar` (pairing code, IP address, and status inline with Zulu clock, removing standalone card, with an interactive `?` tutorial tooltip).
+- v6.2.0 (was planned as 5.28.2-5.30.0, shipped as one release): logbook only saves a flight once it has taken off (`FlightTrackerNotifier._feed` skips logs with `takeoff == null`); taxi-out discard needs engines off 30 s on the ground (`_taxiShutdownFor`), `FlightTracker.discardedId` is deleted on `discarded`; desktop `LogbookNotifier.build` prunes leftover no-takeoff logs (old versions saved at block-out and never removed them -> empty "flights").
+- v6.2.0: fuel model refit to 19 logged flights (old model ~40% high on Mach 2 sectors): transonic phase = M0.95 -> Mach 2 level at the selected FL (245 nm, 16 min, 34 t/h), Mach 2 cruise flown at the selected FL (no FL500 cruise-climb), 15 t/h at FL600; golden LHR-JFK now ~54 t. Tracker: distance / supersonic / reheat totals use sim (zulu) time steps (were under-counted at sim rate > 1x); track points gained `tasKt, tatC, fuelFlowKgH, reheatsLit` (14 cols); `perf.fuelPlan` = planner per-phase snapshot at block-out (`TrackerContext.fuelPlan`). Refit script approach: per-phase burn from track fuel column, compare kg/nm (sim-rate safe).
+- v6.2.0: Mach 2 weight term (`buildCruiseMissionProfile(towKg:)`, TOW iterated in `missionProfileProvider`); bridge sends `grossWeightKg` (TOTAL WEIGHT), `oatC`, `windDirDeg`/`windKt`, `simRate` in `basic` (needs the rebuilt bridge exe; null on older bridges), logged as track cols 15-19 (-1 when absent); new logs carry `perf.simTimeStats`; `recomputeStatsFromTrack` (`log_migrations.dart`) rebuilds distance / supersonic time of older logs from the track once on desktop load (never lowers a figure, skips clock jumps; reheat time not recoverable). Replay finding: FL590 (mostly westbound) sectors run ~9% under and FL570 ~10% over -- likely wind, since the plan is still-air ground miles; next step is SimBrief `avg_wind_comp` / logged wind.
 
 Keep this list rolling forward — append new notable changes here as they land, don't let it go
 stale like the old React-era version of this file did.

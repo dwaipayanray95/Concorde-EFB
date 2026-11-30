@@ -1,5 +1,22 @@
 [
     {
+        "date": "2026-11-30",
+        "title": "v6.2.0 — Fuel Planning Calibrated to Logged Flights, Cleaner Logbook",
+        "items": [
+            "Fixed the logbook filling up with empty flights on the same route: a log was saved the moment the engines started and never removed if they stopped (or the fuel flow briefly dropped) before takeoff",
+            "Flights are now only saved once the aircraft actually takes off; engine starts and taxi-only sessions are no longer logged",
+            "Engines must stay off for 30 seconds on the ground before an unflown flight is dropped, so a brief fuel-flow flicker during start or taxi no longer splits one flight into several",
+            "Existing empty flights (no takeoff recorded) are removed automatically when the logbook opens on the sim PC",
+            "Fuel model recalibrated against 19 logged DC Designs Concorde flights: Mach 2 sectors were planned about 40% heavier than the sim actually burns, and now come out about 7% high on average (kept slightly conservative on purpose)",
+            "Transonic acceleration now covers the climb to the cruise level (about 16 min, 245 nm, 9 t), and the Mach 2 cruise is planned at the selected flight level at about 13-14 kg/nm, as the sim flies it",
+            "Logbook: distance flown, supersonic time and reheat time are now correct when flying at increased sim rate (they were under-counted at 2x-8x)",
+            "Logbook: each flight now also records TAS, TAT, total fuel flow and reheat use along the track, plus the planner's phase-by-phase fuel plan at block-out, so future flights can refine the model further",
+            "Mach 2 acceleration and cruise burn now scale with aircraft weight, worked out from the planned takeoff weight, so heavy long-haul sectors get more fuel and light ones less",
+            "The SimConnect bridge now also reports the aircraft's actual total weight, outside air temperature, wind and sim rate, and the logbook records them along the track for future fuel calibration",
+            "Older logbook flights flown at increased sim rate have their distance and supersonic time rebuilt from the recorded track (reheat time can't be recovered and stays as logged)"
+        ]
+    },
+    {
         "date": "2026-11-18",
         "title": "v6.1.1 — Dedicated Flight List Scrolling & Streamlined Pilot Stats",
         "items": [
@@ -127,7 +144,8 @@
         "items": [
             "New JOIN ANDROID BETA TESTING button in Settings (desktop) opens the beta join steps and links, so you can still find them after dismissing the Monitor-tab invite"
         ]
-    },    {
+    },
+    {
         "date": "2026-11-02",
         "title": "v5.20.0 — Logbook sync to phone and tablet",
         "items": [
@@ -157,7 +175,8 @@
             "Dispatch GO with cautions is no longer amber -- it uses the neutral panel style with an amber warning icon",
             "Status bar: once a flight is loaded, the call sign and registration show on their own without the C/S and REG labels"
         ]
-    },    {
+    },
+    {
         "date": "2026-10-20",
         "title": "v5.17.0 — Concorde EFB is now on Android (internal testing)",
         "items": [

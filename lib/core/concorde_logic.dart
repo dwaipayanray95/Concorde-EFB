@@ -155,12 +155,13 @@ class ConcordeLogic {
   /// FL240 at M0.95 (DC Designs manual tutorial), reheat off at M1.7.
   static const double transonicStartFl = 240;
 
-  /// Level where Mach 2 cruise-climb begins (heavy aircraft).
-  static const double cruiseClimbStartFl = 500;
   static const double cruiseClimbStepFl = 20;
 
-  /// Transonic acceleration FL280/M0.95 -> FL500/M2.0: ~16 min, ~220 nm.
-  static const double transonicAccelNm = 220;
+  /// Transonic acceleration M0.95 (~FL285) -> Mach 2 level at the cruise
+  /// FL: ~16 min, ~245 nm (logged DC Designs flights). Mach 2 cruise then
+  /// starts at the selected FL -- the sim reaches FL570-600 within this
+  /// phase instead of cruise-climbing up from FL500.
+  static const double transonicAccelNm = 245;
   static const double transonicAccelTimeH = 16 / 60;
 
   /// Shortest supersonic cruise worth planning after climb + accel and
@@ -277,9 +278,8 @@ class ConcordeLogic {
 
   /// Phase-by-phase trip fuel and time. Every phase is burn = fuel flow x
   /// phase time, with times from distance / ground speed (no wind):
-  ///  supersonic: climb to FL280 -> transonic accel to FL500 (or the
-  ///    selected FL if lower) -> Mach 2 cruise-climb to the selected FL ->
-  ///    decel/descent/approach.
+  ///  supersonic: climb to FL240 -> transonic accel + climb to the
+  ///    selected FL -> Mach 2 cruise at that FL -> decel/descent/approach.
   ///  subsonic (FL < 410, or the sector is too short for supersonic):
   ///    climb -> M0.95 cruise -> descent. The FL is lowered automatically
   ///    if the sector is too short to reach it.
@@ -287,6 +287,7 @@ class ConcordeLogic {
     double plannedDistanceNM,
     double selectedCruiseFL, {
     bool includeTakeoff = true,
+    double? towKg,
   }) {
     final f = ConcordeConstants.fuel;
     final distanceNM = math.max(plannedDistanceNM, 0.0);
@@ -304,7 +305,7 @@ class ConcordeLogic {
     double accelKg;
     if (supersonic) {
       targetFL = selectedFL;
-      initialFL = math.min(cruiseClimbStartFl, targetFL);
+      initialFL = targetFL;
       climb = estimateClimb(transonicStartFl * 100);
       accel = const ProfileSegment(
         timeH: transonicAccelTimeH,
@@ -330,30 +331,58 @@ class ConcordeLogic {
       0.0,
     );
 
-    // Cruise-climb: equal distance at each level from the initial to the
-    // final FL (Concorde drifts up continuously as it burns off weight).
+    final climbKg =
+        climb.timeH * f.climbFuelFlowKgH +
+        (includeTakeoff && distanceNM > 0 ? f.takeoffAllowanceKg : 0.0);
+
+    // Weight term (Mach 2 phases only -- the only ones with logged data):
+    // burn scales as (W / ref)^n, with W tracked down from the takeoff
+    // weight as fuel burns. No takeoff weight -> reference weights.
+    double weightFactor(double w, double ref) =>
+        math.pow(math.max(w, 1.0) / ref, f.mach2WeightExponent).toDouble();
+    var weightKg = towKg == null ? null : towKg - climbKg;
+    if (supersonic && weightKg != null) {
+      accelKg *= weightFactor(weightKg, f.mach2AccelRefWeightKg);
+    }
+    if (weightKg != null) weightKg -= accelKg;
+
+    // Cruise: equal distance at each level from the initial to the final
+    // FL (one level for a Mach 2 profile -- the sim reaches its cruise FL
+    // during the acceleration). Integrated in <= 25 nm steps so the burn
+    // follows the falling weight.
     final cruiseLevels = buildCruiseClimbLevels(initialFL, targetFL);
     final perLevelNm = cruiseNM / cruiseLevels.length;
     final cruiseSegments = cruiseLevels.map((fl) {
       final tasKT = math.max(cruiseTasKtForFL(fl.toDouble()), 1.0);
       final flowKgH = cruiseFuelFlowKgHAtFL(fl.toDouble());
       final timeH = perLevelNm / tasKT;
-      final burnKg = timeH * flowKgH;
+      var burnKg = 0.0;
+      if (supersonic && weightKg != null) {
+        final steps = math.max(1, (perLevelNm / 25).ceil());
+        final stepH = timeH / steps;
+        for (var i = 0; i < steps; i++) {
+          final b =
+              stepH *
+              flowKgH *
+              weightFactor(weightKg!, f.mach2CruiseRefWeightKg);
+          burnKg += b;
+          weightKg = weightKg! - b;
+        }
+      } else {
+        burnKg = timeH * flowKgH;
+      }
       return CruiseClimbSegment(
         fl: fl,
         distNm: perLevelNm,
         timeH: timeH,
         burnKg: burnKg,
-        burnKgPerNm: flowKgH / tasKT,
+        burnKgPerNm: perLevelNm > 0 ? burnKg / perLevelNm : flowKgH / tasKT,
         tasKt: tasKT,
       );
     }).toList();
 
     final cruiseTimeH = cruiseSegments.fold(0.0, (s, seg) => s + seg.timeH);
     final cruiseKg = cruiseSegments.fold(0.0, (s, seg) => s + seg.burnKg);
-    final climbKg =
-        climb.timeH * f.climbFuelFlowKgH +
-        (includeTakeoff && distanceNM > 0 ? f.takeoffAllowanceKg : 0.0);
     final descentKg = descent.timeH * f.descentFuelFlowKgH;
 
     final avgCruiseTasKt = cruiseTimeH > 0
