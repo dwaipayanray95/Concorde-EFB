@@ -122,6 +122,11 @@ final logbookProvider = AsyncNotifierProvider<LogbookNotifier, List<FlightLog>>(
 class FlightTrackerNotifier extends Notifier<FlightLog?> {
   final _tracker = FlightTracker();
 
+  /// In flight the log is also saved every [checkpointEvery], so closing
+  /// the app or a crash mid-flight loses at most that much of the track.
+  static const checkpointEvery = Duration(minutes: 2);
+  DateTime? _lastSave;
+
   @override
   FlightLog? build() {
     if (!ref.watch(loggingEnabledProvider)) return null;
@@ -133,21 +138,42 @@ class FlightTrackerNotifier extends Notifier<FlightLog?> {
   }
 
   void _feed(TelemetryModel t) {
-    final ev = _tracker.update(t, DateTime.now().toUtc(), _context(t));
+    final now = DateTime.now().toUtc();
+    final ev = _tracker.update(t, now, _context(t));
     if (ev == TrackerEvent.discarded) {
       final id = _tracker.discardedId;
       if (id != null) unawaited(ref.read(logbookProvider.notifier).delete(id));
       return;
     }
+    if (ev == null) {
+      _checkpoint(now);
+      return;
+    }
     final log = _tracker.current;
-    if (ev == null || log == null) return;
+    if (log == null) return;
     if (ev == TrackerEvent.touchdown) state = log;
     if (ev == TrackerEvent.goAround) state = null;
     // Only flights that actually left the ground are logged: engine starts
     // and taxi-only sessions never reach the logbook.
     if (log.takeoff != null) {
+      _lastSave = now;
       unawaited(ref.read(logbookProvider.notifier).upsert(log));
     }
+  }
+
+  @visibleForTesting
+  static bool checkpointDue(DateTime? lastSave, DateTime now) =>
+      lastSave == null || now.difference(lastSave) >= checkpointEvery;
+
+  /// Periodic save between milestones, from takeoff until block-in.
+  void _checkpoint(DateTime now) {
+    if (!checkpointDue(_lastSave, now)) return;
+    final log = _tracker.current;
+    if (log == null || log.takeoff == null || log.blockIn != null) return;
+    _lastSave = now;
+    unawaited(
+      ref.read(logbookProvider.notifier).upsert(log.copyWith(updatedAt: now)),
+    );
   }
 
   /// Planner fuel snapshot (see `TrackerContext.fuelPlan`).
