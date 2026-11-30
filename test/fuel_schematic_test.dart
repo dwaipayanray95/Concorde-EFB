@@ -111,12 +111,23 @@ void main() {
       );
     });
 
-    test('clamps fill to the tank capacity even if telemetry overshoots', () {
-      final t = _telemetry(fuelTanksKg: {'9': 999999.0});
-      final chips = ConcordeFuelSchematic.computeTankFills(t);
-      final tank9 = chips.firstWhere((c) => c.id == '9');
-      expect(tank9.kg, 4000.0);
+    test('a real reading above the table tank size is not capped', () {
+      // The table sizes are approximate (tank 9 is far bigger in the sim);
+      // capping under-read the fuel on board by ~6 t at block-out.
+      final t = _telemetry(fuelTanksKg: {'9': 9500.0});
+      final tank9 = ConcordeFuelSchematic.computeTankFills(
+        t,
+      ).firstWhere((c) => c.id == '9');
+      expect(tank9.kg, 9500.0);
       expect(tank9.pct, 100);
+    });
+
+    test('garbage readings are bounded by the total capacity', () {
+      final t = _telemetry(fuelTanksKg: {'9': 999999.0});
+      final tank9 = ConcordeFuelSchematic.computeTankFills(
+        t,
+      ).firstWhere((c) => c.id == '9');
+      expect(tank9.kg, ConcordeFuelSchematic.totalCapacityKg);
     });
 
     test('returns exactly one chip per known tank, no more, no less', () {

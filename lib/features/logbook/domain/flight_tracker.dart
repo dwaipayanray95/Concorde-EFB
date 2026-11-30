@@ -76,7 +76,12 @@ class FlightTracker {
   final Map<String, int> _alerts = {};
   final List<List<num>> _track = [];
 
-  DateTime? _lastNow, _lastZ, _lastSample, _airborneSince, _stoppedSince, _touchdownNow;
+  DateTime? _lastNow,
+      _lastZ,
+      _lastSample,
+      _airborneSince,
+      _stoppedSince,
+      _touchdownNow;
   DateTime _updatedAt = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
   bool _wasOnGround = true;
   Set<String> _prevAlerts = {};
@@ -302,13 +307,19 @@ class FlightTracker {
         : nowUtc.difference(_lastNow!).inMilliseconds.clamp(0, 5000) / 1000;
     _lastNow = nowUtc;
     // Sim-time step for flight stats: at 2x-8x sim rate the wall clock
-    // under-counts distance / supersonic / reheat time. Fall back to the
-    // wall step when the sim clock jumps (time sync, pause, slew).
+    // under-counts distance / supersonic / reheat time. The zulu clock only
+    // has 1 s resolution, so most frames see a step of 0 and the whole
+    // second is counted when it ticks; a 0 step must count nothing (it
+    // used to fall back to the wall step, counting time twice). Only when
+    // the sim clock jumps (time sync, pause, slew) use the wall step
+    // scaled by the sim rate.
     final zStep = _lastZ == null
         ? null
         : z.difference(_lastZ!).inMilliseconds / 1000;
     _lastZ = z;
-    final simDt = zStep != null && zStep > 0 && zStep <= 60 ? zStep : dt;
+    final simDt = zStep != null && zStep >= 0 && zStep <= 60
+        ? zStep
+        : dt * (t.simRate ?? 1).clamp(1, 16);
     final wasOnGround = _wasOnGround;
     _wasOnGround = t.onGround;
     _updatedAt = nowUtc;
@@ -337,6 +348,7 @@ class FlightTracker {
           // Distance / supersonic / reheat totals use sim time (see
           // recomputeStatsFromTrack for logs written before that).
           'simTimeStats': true,
+          'statsV2': true,
           if (ctx.fuelPlan.isNotEmpty) 'fuelPlan': ctx.fuelPlan,
         },
       );

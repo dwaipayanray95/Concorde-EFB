@@ -42,13 +42,15 @@ class LogbookNotifier extends AsyncNotifier<List<FlightLog>> {
         await _repo.delete(l.id);
       } catch (_) {}
     }
-    // One-time fix for logs whose distance / supersonic time were summed
-    // on the wall clock (under-counted at sim rate > 1x).
+    // One-time fixes from the track: distance / supersonic / reheat time
+    // on sim time, and fuel from total weight (see log_migrations.dart).
     final now = DateTime.now().toUtc();
     final out = <FlightLog>[];
     for (final l in logs) {
       if (l.takeoff == null) continue;
-      final fixed = recomputeStatsFromTrack(l, now);
+      final s = recomputeStatsFromTrack(l, now);
+      final f = recomputeFuelFromWeight(s ?? l, now);
+      final fixed = f ?? s;
       if (fixed != null) {
         try {
           await _repo.save(fixed);

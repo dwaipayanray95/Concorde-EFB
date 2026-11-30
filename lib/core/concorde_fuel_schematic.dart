@@ -8,7 +8,8 @@ class FuelTankChip {
   final String id;
   final double kg;
   final double capacityKg;
-  final double left; // percent, matches the manual fuel schematic image drawn behind the chips
+  final double
+  left; // percent, matches the manual fuel schematic image drawn behind the chips
   final double top;
   final FuelTankGroup group;
 
@@ -21,7 +22,8 @@ class FuelTankChip {
     required this.group,
   });
 
-  int get pct => capacityKg > 0 ? (kg / capacityKg * 100).round().clamp(0, 100) : 0;
+  int get pct =>
+      capacityKg > 0 ? (kg / capacityKg * 100).round().clamp(0, 100) : 0;
 }
 
 enum FuelTankGroup { fuelTransfer, main, trim }
@@ -39,20 +41,37 @@ class ConcordeFuelSchematic {
   };
 
   static const Map<String, FuelTankGroup> tankGroups = {
-    '1': FuelTankGroup.fuelTransfer, '2': FuelTankGroup.fuelTransfer,
-    '3': FuelTankGroup.fuelTransfer, '4': FuelTankGroup.fuelTransfer,
-    '5': FuelTankGroup.main, '5A': FuelTankGroup.main, '6': FuelTankGroup.main,
-    '7': FuelTankGroup.main, '7A': FuelTankGroup.main, '8': FuelTankGroup.main,
-    '9': FuelTankGroup.trim, '10': FuelTankGroup.trim, '11': FuelTankGroup.trim,
+    '1': FuelTankGroup.fuelTransfer,
+    '2': FuelTankGroup.fuelTransfer,
+    '3': FuelTankGroup.fuelTransfer,
+    '4': FuelTankGroup.fuelTransfer,
+    '5': FuelTankGroup.main,
+    '5A': FuelTankGroup.main,
+    '6': FuelTankGroup.main,
+    '7': FuelTankGroup.main,
+    '7A': FuelTankGroup.main,
+    '8': FuelTankGroup.main,
+    '9': FuelTankGroup.trim,
+    '10': FuelTankGroup.trim,
+    '11': FuelTankGroup.trim,
   };
 
   /// Plan-view chip positions (percent of the schematic outline), measured
   /// directly off the "Fuel Tank Layout Schematic" diagram on page 54 of the
   /// DC Designs ops manual (pixel-analyzed from the source PDF render).
   static const Map<String, List<double>> tankPositions = {
-    '9': [49.0, 24.5], '10': [49.4, 30.9], '1': [40.3, 36.2], '4': [57.5, 36.3],
-    '5': [40.5, 42.0], '8': [56.0, 41.6], '6': [35.0, 51.5], '7': [63.5, 51.1],
-    '5A': [23.5, 57.5], '7A': [74.4, 57.7], '2': [41.1, 58.5], '3': [56.3, 58.4],
+    '9': [49.0, 24.5],
+    '10': [49.4, 30.9],
+    '1': [40.3, 36.2],
+    '4': [57.5, 36.3],
+    '5': [40.5, 42.0],
+    '8': [56.0, 41.6],
+    '6': [35.0, 51.5],
+    '7': [63.5, 51.1],
+    '5A': [23.5, 57.5],
+    '7A': [74.4, 57.7],
+    '2': [41.1, 58.5],
+    '3': [56.3, 58.4],
     '11': [48.6, 69.6],
   };
 
@@ -102,11 +121,19 @@ class ConcordeFuelSchematic {
       final realKg = t.fuelTanksKg[id];
       // approxFillFor() returns the raw telemetry value, which the bridge
       // sends as a 0-100 percent (not a 0-1 fraction) — divide before use.
-      final kg = realKg ?? (approxFillFor(id) / 100.0).clamp(0.0, 1.0) * capacity;
+      // A real reading is never capped at [tankCapacitiesKg]: those sizes
+      // are approximate (the trim tanks especially are too small), and
+      // capping a fuller tank under-read the fuel on board by ~6 t at
+      // block-out until it drained below the cap in cruise.
+      // Garbage (one tank holding more than the whole aircraft) is still
+      // bounded by the total capacity.
+      final kg = realKg != null
+          ? realKg.clamp(0.0, totalCapacityKg)
+          : (approxFillFor(id) / 100.0).clamp(0.0, 1.0) * capacity;
       final pos = tankPositions[id]!;
       return FuelTankChip(
         id: id,
-        kg: kg.clamp(0.0, capacity),
+        kg: kg,
         capacityKg: capacity,
         left: pos[0],
         top: pos[1],

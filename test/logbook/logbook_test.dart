@@ -230,6 +230,37 @@ void main() {
     expect(l.track.last.length, 19);
   });
 
+  test('several frames per zulu second count that second once', () {
+    final tr = FlightTracker();
+    // 1x sim rate, 4 telemetry frames per second: the zulu clock (1 s
+    // resolution) reads the same second for 4 frames.
+    TrackerEvent? f(TelemetryModel t, int ms) => tr.update(
+      t,
+      _t0.add(Duration(milliseconds: ms)),
+      const TrackerContext(callSign: 'BAW1'),
+    );
+    f(frame(0), 0);
+    f(frame(4, ground: false, ias: 160, alt: 300, gs: 160), 4000);
+    for (var ms = 4250; ms <= 604000; ms += 250) {
+      f(frame(ms ~/ 1000, ground: false, alt: 58000, gs: 1170, mach: 2.02), ms);
+    }
+    final l = tr.current!;
+    // 600 s at 1,170 kt = 195 nm (was ~1.75x with the wall fallback).
+    expect(l.distanceNm, closeTo(195, 2));
+    expect(l.supersonicSec, closeTo(600, 2));
+    expect(l.perf['statsV2'], isTrue);
+  });
+
+  test('fuel on board is not capped at the table tank size', () {
+    final l = FlightTracker()
+      ..update(
+        frame(0, fuel: 25000), // tank 11 table size is 17,480 kg
+        _t0,
+        const TrackerContext(callSign: 'BAW1'),
+      );
+    expect(l.current!.fuelBlockOutKg, 25000);
+  });
+
   test('go-around discards touchdown', () {
     final tr = FlightTracker();
     feed(tr, frame(0), 0);
