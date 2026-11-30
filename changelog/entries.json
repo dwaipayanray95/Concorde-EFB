@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-11-30",
+        "title": "v6.3.0 \u2014 Forecast Winds and Exact SimBrief Route Distances",
+        "items": [
+            "Fuel and flight time now include SimBrief's forecast winds: every route leg's winds are turned into a headwind or tailwind for the climb, acceleration, cruise and descent, so headwind sectors plan more fuel and tailwind sectors less",
+            "The fuel release header shows the average wind component OFP-style (W/C M012 = 12 kt headwind, P008 = 8 kt tailwind); plans without forecast winds (files, manual entry) stay in still air",
+            "SimBrief only forecasts winds up to FL450, so the Mach 2 cruise uses the FL450 wind for now; the logbook records the real wind you meet at cruise so this can be checked",
+            "Each logged flight stores both the wind-corrected and the still-air plan, so your actual burn can be compared with each",
+            "SimBrief imports now measure distance along every navlog leg as SimBrief flies it, SID, STAR and the final leg to the runway included, so the distance to destination, top of descent, ETA and fuel at destination are exact all the way to touchdown",
+            ".pln, vPilot and manual plans now add typical SID (15 nm) and STAR (25 nm) track miles automatically, instead of planning on the bare fix-to-fix line, and keep the arrival miles ahead of you to the runway so the top of descent is no longer late"
+        ]
+    },
+    {
+        "date": "2026-11-30",
         "title": "v6.2.0 \u2014 Fuel Planning Calibrated to Logged Flights, Cleaner Logbook",
         "items": [
             "Fixed the logbook filling up with empty flights on the same route: a log was saved the moment the engines started and never removed if they stopped (or the fuel flow briefly dropped) before takeoff",
