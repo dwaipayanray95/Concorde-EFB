@@ -73,16 +73,23 @@ class FlightPlanSection extends ConsumerWidget {
           ),
         );
 
+    // Files and hand-typed routes have no procedure geometry, so the SID /
+    // STAR track miles are typical allowances.
+    const terminal = TerminalAllowance();
+    ref.read(terminalAllowanceProvider.notifier).set(terminal);
+
     if (dep != null && arr != null) {
       // Fuel is planned on the distance actually flown: the sum of the
-      // route legs when the plan has fix coordinates, otherwise the great
-      // circle plus airway/SID/STAR allowances.
+      // route legs plus the SID / STAR allowances when the plan has fix
+      // coordinates, otherwise the great circle plus airway inefficiency
+      // and the same allowances.
       final routeNm = plan.fixes.isNotEmpty
           ? RouteMath.polylineNm([
-              RoutePoint(dep.icao, dep.lat, dep.lon),
-              ...plan.fixes,
-              RoutePoint(arr.icao, arr.lat, arr.lon),
-            ])
+                  RoutePoint(dep.icao, dep.lat, dep.lon),
+                  ...plan.fixes,
+                  RoutePoint(arr.icao, arr.lat, arr.lon),
+                ]) +
+                terminal.totalNm
           : ConcordeLogic.estimatedRouteDistanceNm(
               ConcordeLogic.greatCircleNM(dep.lat, dep.lon, arr.lat, arr.lon),
             );
@@ -175,15 +182,27 @@ class FlightPlanSection extends ConsumerWidget {
             direction: dir,
           );
     }
+    final navlog = SimBriefService.navlogRoute(ofp);
     ref
         .read(plannedRouteProvider.notifier)
         .set(
           PlannedRoute(
             departureIcao: depIcao,
             arrivalIcao: arrIcao,
-            fixes: SimBriefService.navlogFixes(ofp),
+            fixes: navlog.fixes,
+            arrival: navlog.arrival,
           ),
         );
+    // SimBrief's navlog gives every leg's real distance, SID / STAR / final
+    // approach included, so nothing needs estimating. Only an OFP without
+    // leg distances falls back to the typical allowances.
+    final hasLegs =
+        navlog.fixes.isNotEmpty &&
+        navlog.arrival?.legNm != null &&
+        navlog.fixes.every((f) => f.legNm != null);
+    ref
+        .read(terminalAllowanceProvider.notifier)
+        .set(hasLegs ? TerminalAllowance.none : const TerminalAllowance());
     final callSign = _str(general['atc_callsign']).isNotEmpty
         ? _str(general['atc_callsign'])
         : _str(g('atc')['callsign']);

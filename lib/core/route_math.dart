@@ -7,18 +7,47 @@ import 'concorde_logic.dart';
 class RouteMath {
   RouteMath._();
 
+  /// Straight great-circle length of the leg from [a] to [b].
+  static double _gcLeg(RoutePoint a, RoutePoint b) =>
+      ConcordeLogic.greatCircleNM(a.lat, a.lon, b.lat, b.lon);
+
+  /// Length of the leg ending at [b]: its real route distance when the plan
+  /// gives one ([RoutePoint.legNm]), else the great circle from [a].
+  static double _leg(RoutePoint a, RoutePoint b) => b.legNm ?? _gcLeg(a, b);
+
   /// Total length of a polyline (nm), summed leg by leg.
   static double polylineNm(List<RoutePoint> points) {
     var total = 0.0;
     for (var i = 1; i < points.length; i++) {
-      total += ConcordeLogic.greatCircleNM(
-        points[i - 1].lat,
-        points[i - 1].lon,
-        points[i].lat,
-        points[i].lon,
-      );
+      total += _leg(points[i - 1], points[i]);
     }
     return total;
+  }
+
+  /// Distance still to fly to the destination runway, keeping the
+  /// procedure miles ([TerminalAllowance]) where they are flown instead of
+  /// stretching the whole route uniformly:
+  ///   en-route part  = remaining along the fix line, scaled so the line
+  ///                    plus both allowances equals [plannedNm]
+  ///   + arrival miles (STAR / approach) -- always still ahead
+  ///   + departure miles, fading out over the first leg (the SID is flown
+  ///     before the aircraft makes progress along the line).
+  /// [remainingLineNm] / [lineNm] are along the DEP..ARR fix line (or the
+  /// great circle when there are no fixes); [firstLegNm] is DEP to the
+  /// first fix (the great circle has no fixes: a nominal 30 nm).
+  static double remainingRouteNm({
+    required double remainingLineNm,
+    required double lineNm,
+    required double plannedNm,
+    required TerminalAllowance terminal,
+    double firstLegNm = 30,
+  }) {
+    final rem = remainingLineNm.clamp(0.0, math.max(lineNm, 0.0));
+    final enroute = plannedNm - terminal.totalNm;
+    final scale = lineNm > 1 && enroute > 1 ? enroute / lineNm : 1.0;
+    final flown = math.max(lineNm - rem, 0.0);
+    final depLeft = (1 - flown / math.max(firstLegNm, 1.0)).clamp(0.0, 1.0);
+    return rem * scale + terminal.arrNm + terminal.depNm * depLeft;
   }
 
   /// Distance still to fly along [points] (departure ... arrival) from the
@@ -42,14 +71,7 @@ class RouteMath {
     // Suffix sums of leg lengths: after[i] = distance from points[i] to end.
     final after = List<double>.filled(points.length, 0);
     for (var i = points.length - 2; i >= 0; i--) {
-      after[i] =
-          after[i + 1] +
-          ConcordeLogic.greatCircleNM(
-            points[i].lat,
-            points[i].lon,
-            points[i + 1].lat,
-            points[i + 1].lon,
-          );
+      after[i] = after[i + 1] + _leg(points[i], points[i + 1]);
     }
 
     var bestLeg = 0;
@@ -61,8 +83,14 @@ class RouteMath {
         bestLeg = i;
       }
     }
-    final next = points[bestLeg + 1];
-    return ConcordeLogic.greatCircleNM(lat, lon, next.lat, next.lon) +
+    final from = points[bestLeg], next = points[bestLeg + 1];
+    // On a leg with a real (curved / procedure) length, stretch the
+    // straight distance still to its end by the same ratio.
+    final gc = _gcLeg(from, next);
+    final stretch = next.legNm != null && gc > 0.5
+        ? (next.legNm! / gc).clamp(1.0, 3.0)
+        : 1.0;
+    return ConcordeLogic.greatCircleNM(lat, lon, next.lat, next.lon) * stretch +
         after[bestLeg + 1];
   }
 

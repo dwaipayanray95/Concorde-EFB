@@ -61,12 +61,15 @@ These are fixed numbers in [`lib/core/concorde_constants.dart`].
 
 The app **never** uses the airport-to-airport straight line for fuel, time, top of descent or ETA. Distances are taken in this order:
 
-1. **SimBrief** route distance, or the total of the imported route legs.
+1. **SimBrief** route distance, or the total of the imported route legs plus the SID / STAR allowances.
 2. **Imported route fixes** (SimBrief navlog or `.pln` waypoints) are joined into a polyline, which gives the remaining distance during flight.
-3. **If there are no fixes:** great-circle distance multiplied by the planned-to-great-circle ratio. The estimate for two airports alone is `great circle x 1.04 + 40 NM` (4 % for airways, 40 NM for SID/STAR).
+3. **If there are no fixes:** the great circle stands in for the route line. The estimate for two airports alone is `great circle x 1.04 + 40 NM` (4 % for airways, 15 NM SID + 25 NM STAR).
 4. **Alternate:** the SimBrief alternate distance if present, otherwise the estimate above.
 
-Note: the polyline is shorter than SimBrief's route distance because SimBrief includes SID and STAR legs the navlog doesn't list. The live progress calculation scales for this. [`lib/core/route_math.dart`, `lib/features/flight_monitor/presentation/controllers/live_nav_provider.dart`]
+**SID / STAR track miles.** A straight fix-to-fix line misses the miles flown on the procedures: runway to the first fix, procedure turns, and the arrival from the STAR's end to touchdown.
+
+- **SimBrief:** nothing is estimated. Every navlog fix carries its real leg distance along the route (procedures and the final leg to the runway included, the legs add up to the route distance), and the app measures distance along those legs. [`SimBriefService.navlogRoute`]
+- **Files and manual entry:** there are no leg distances, so typical values are added automatically: 15 NM for the SID, 25 NM for the STAR / approach. In flight these stay at the ends of the route: the arrival miles are always still ahead, the departure miles fade out over the first leg. Spreading them evenly over the whole route would put the top of descent too late. [`lib/core/route_math.dart` `remainingRouteNm`, `lib/features/flight_monitor/presentation/controllers/live_nav_provider.dart`]
 
 ---
 
@@ -89,7 +92,9 @@ Note: the polyline is shorter than SimBrief's route distance because SimBrief in
 
 Trip fuel is the sum of phase burns. The Mach 2 phases are calibrated against flights logged in the DC Designs Concorde (EFB logbook): in the sim, take-off to M0.95 burns ~4.9 t, M0.95 to Mach 2 at the cruise level ~9.1 t over ~16 min and ~245 NM, Mach 2 cruise at FL580-600 ~16 t/h (~13.7 kg per NM), and top of descent to touchdown ~3.3 t. Replayed against those logs, the model lands ~5 % high on Mach 2 sectors and ~9 % high on subsonic ones, on purpose.
 
-**Weight:** the Mach 2 acceleration and cruise burns scale with aircraft weight, (W / reference)^1.0, with the reference at the logged average (140 t at the start of the acceleration, 126 t in cruise). The weight is tracked down from the planned take-off weight as fuel burns. Because trip fuel and take-off weight depend on each other, the planner runs the calculation three times. Subsonic phases are not weight-scaled (no logged data yet). Each phase is **fuel flow x time**, with time = distance / ground speed. **Still air is assumed**: no wind is included in trip time or trip fuel.
+**Wind.** With a SimBrief plan, the forecast winds along the route are included; other plans are flown in still air. Every navlog fix has winds at ~10 levels (surface to FL450) and the leg's track. Each leg goes to the phase its midpoint falls in, and the headwind on it is averaged over the altitudes of that phase: climb surface to FL240, acceleration FL280-FL450, Mach 2 cruise the FL450 wind (SimBrief has nothing higher, so this is a stand-in), descent from cruise down. Climb and acceleration last a fixed time, so wind changes the ground they cover; cruise and descent cover a fixed distance, so wind changes their time and fuel. The fuel release header shows the time-weighted average as `W/C M012` (headwind) or `P008` (tailwind). [`lib/core/route_wind.dart`, `routeWindsProvider`]
+
+**Weight:** the Mach 2 acceleration and cruise burns scale with aircraft weight, (W / reference)^1.0, with the reference at the logged average (140 t at the start of the acceleration, 126 t in cruise). The weight is tracked down from the planned take-off weight as fuel burns. Because trip fuel and take-off weight depend on each other, the planner runs the calculation three times. Subsonic phases are not weight-scaled (no logged data yet). Each phase is **fuel flow x time**, with time = distance / ground speed.
 
 | Phase | Assumption | Fuel flow (4 engines) |
 |---|---|---|

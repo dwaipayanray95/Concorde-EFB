@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/airport_database_service.dart';
 import '../core/concorde_logic.dart';
+import '../core/route_wind.dart';
 import '../models/concorde_models.dart';
 import '../models/airport.dart';
 import '../core/concorde_constants.dart';
@@ -89,6 +90,20 @@ final plannedRouteProvider =
       PlannedRouteNotifier.new,
     );
 
+/// SID / STAR track miles beyond the fix line (see [TerminalAllowance]),
+/// set automatically on every plan import: none for SimBrief (its navlog
+/// legs already include them), typical values for files / manual entry.
+class TerminalAllowanceNotifier extends Notifier<TerminalAllowance> {
+  @override
+  TerminalAllowance build() => const TerminalAllowance();
+  void set(TerminalAllowance v) => state = v;
+}
+
+final terminalAllowanceProvider =
+    NotifierProvider<TerminalAllowanceNotifier, TerminalAllowance>(
+      TerminalAllowanceNotifier.new,
+    );
+
 /// Full route polyline DEP -> fixes -> ARR, or null when there is no
 /// imported route for the current airport pair (e.g. the user typed new
 /// ICAOs after importing).
@@ -104,7 +119,7 @@ final routePolylineProvider = Provider<List<RoutePoint>?>((ref) {
   return [
     RoutePoint(dep.icao, dep.lat, dep.lon),
     ...route.fixes,
-    RoutePoint(arr.icao, arr.lat, arr.lon),
+    RoutePoint(arr.icao, arr.lat, arr.lon, legNm: route.arrivalLegNm),
   ];
 });
 
@@ -536,6 +551,21 @@ final alternateStatusProvider = Provider<AlternateStatus>((ref) {
   );
 });
 
+/// Forecast headwind per flight phase from the imported route's winds
+/// (SimBrief navlog), or calm when the plan has none (files, manual entry)
+/// or belongs to another airport pair. Phase boundaries come from the
+/// still-air profile.
+final routeWindsProvider = Provider<PhaseWinds>((ref) {
+  if (ref.watch(routePolylineProvider) == null) return PhaseWinds.calm;
+  final route = ref.watch(plannedRouteProvider);
+  if (route == null) return PhaseWinds.calm;
+  final still = ConcordeLogic.buildCruiseMissionProfile(
+    ref.watch(plannedDistanceProvider),
+    ref.watch(cruiseFLProvider),
+  );
+  return RouteWind.phaseWinds(route.legs, still) ?? PhaseWinds.calm;
+});
+
 final missionProfileProvider = Provider<CruiseMissionProfile>((ref) {
   final distance = ref.watch(plannedDistanceProvider);
   final cruiseFL = ref.watch(cruiseFLProvider);
@@ -545,10 +575,15 @@ final missionProfileProvider = Provider<CruiseMissionProfile>((ref) {
   final alternateNm = ref.watch(alternateDistanceProvider);
   final paxKg = ref.watch(paxWeightProvider);
   final extraKg = ref.watch(extraFuelProvider);
+  final winds = ref.watch(routeWindsProvider);
   // Trip fuel depends on takeoff weight (Mach 2 weight term) and takeoff
   // weight on trip fuel: start at the reference weights, then refine
   // with the resulting TOW (3 passes converge to well under 100 kg).
-  var p = ConcordeLogic.buildCruiseMissionProfile(distance, cruiseFL);
+  var p = ConcordeLogic.buildCruiseMissionProfile(
+    distance,
+    cruiseFL,
+    winds: winds,
+  );
   for (var i = 0; i < 3; i++) {
     final block = ConcordeLogic.blockFuelKg(
       BlockFuelInputs(
@@ -569,6 +604,7 @@ final missionProfileProvider = Provider<CruiseMissionProfile>((ref) {
       distance,
       cruiseFL,
       towKg: tow,
+      winds: winds,
     );
   }
   return p;

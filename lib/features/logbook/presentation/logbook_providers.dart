@@ -182,6 +182,23 @@ class FlightTrackerNotifier extends Notifier<FlightLog?> {
       'blockKg': r(b.blockKg),
       'towKg': r(w.tow),
       'lwKg': r(w.lw),
+      // Forecast wind the plan used, and the same plan in still air, so a
+      // logged flight can be checked against both.
+      'windsKt': {
+        for (final e in m.winds.toJson().entries) e.key: e.value.round(),
+      },
+      'avgHeadwindKt': m.avgHeadwindKt.round(),
+      ...() {
+        final still = ConcordeLogic.buildCruiseMissionProfile(
+          ref.read(plannedDistanceProvider),
+          ref.read(cruiseFLProvider),
+          towKg: w.tow,
+        );
+        return {
+          'tripKgNoWind': r(still.tripKg),
+          'timeHNoWind': h(still.totalTimeH),
+        };
+      }(),
     };
   }
 

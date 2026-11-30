@@ -245,7 +245,8 @@ class CruiseAndFuelSection extends ConsumerWidget {
                     '${_sourceLabel(ref.watch(flightPlanSourceProvider))} • '
                     'FL${mission.targetCruiseFl} • '
                     '${numFormat.format(ref.watch(plannedDistanceProvider).round())} NM • '
-                    'ETE ${_formatHoursMinutes(mission.totalTimeH)}',
+                    'ETE ${_formatHoursMinutes(mission.totalTimeH)}'
+                    '${_windLabel(mission)}',
                 // Over tank capacity is its own state -- the plan asks for
                 // MORE fuel than fits, which is not "short".
                 fuelStatus: isOverCapacity
@@ -364,6 +365,15 @@ String _stripTitle(String callSign, String dep, String arr) {
   final route = '${dep.isEmpty ? '----' : dep}-${arr.isEmpty ? '----' : arr}';
   final cs = callSign.trim();
   return cs.isEmpty || cs == '--' ? '$route // FUEL RELEASE' : '$cs // $route';
+}
+
+/// " • W/C M012" (headwind) / " • W/C P008" (tailwind), OFP style, when
+/// the plan carries forecast winds; empty in still air.
+String _windLabel(CruiseMissionProfile m) {
+  if (m.winds == PhaseWinds.calm) return '';
+  final comp = -m.avgHeadwindKt.round(); // + = tailwind, as on an OFP
+  final sign = comp < 0 ? 'M' : 'P';
+  return ' • W/C $sign${comp.abs().toString().padLeft(3, '0')}';
 }
 
 String _sourceLabel(FlightPlanSource source) => switch (source) {

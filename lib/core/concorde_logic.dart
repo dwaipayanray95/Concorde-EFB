@@ -288,6 +288,7 @@ class ConcordeLogic {
     double selectedCruiseFL, {
     bool includeTakeoff = true,
     double? towKg,
+    PhaseWinds winds = PhaseWinds.calm,
   }) {
     final f = ConcordeConstants.fuel;
     final distanceNM = math.max(plannedDistanceNM, 0.0);
@@ -303,13 +304,22 @@ class ConcordeLogic {
     ProfileSegment climb;
     ProfileSegment accel;
     double accelKg;
+    // Wind: climb and acceleration are flown for a fixed TIME (climb rate,
+    // Mach build-up), so wind changes the ground they cover; cruise and
+    // descent cover a fixed DISTANCE, so wind changes their time (and fuel).
     if (supersonic) {
       targetFL = selectedFL;
       initialFL = targetFL;
-      climb = estimateClimb(transonicStartFl * 100);
-      accel = const ProfileSegment(
+      climb = estimateClimb(
+        transonicStartFl * 100,
+        avgGSkt: 360 - winds.climbKt,
+      );
+      accel = ProfileSegment(
         timeH: transonicAccelTimeH,
-        distNm: transonicAccelNm,
+        distNm: math.max(
+          transonicAccelNm - winds.accelKt * transonicAccelTimeH,
+          0,
+        ),
       );
       accelKg = accel.timeH * f.transonicAccelFuelFlowKgH;
     } else {
@@ -320,12 +330,19 @@ class ConcordeLogic {
       targetFL = math.min(wanted, maxFl);
       if (targetFL < wanted) capped = true;
       initialFL = targetFL;
-      climb = estimateClimb(targetFL * 100);
+      climb = estimateClimb(targetFL * 100, avgGSkt: 360 - winds.climbKt);
       accel = const ProfileSegment(timeH: 0, distNm: 0);
       accelKg = 0;
     }
 
-    final descent = estimateDescent(targetFL * 100);
+    final stillDescent = estimateDescent(targetFL * 100);
+    final descentGs = stillDescent.timeH > 0
+        ? stillDescent.distNm / stillDescent.timeH
+        : 330.0;
+    final descent = ProfileSegment(
+      timeH: stillDescent.distNm / math.max(descentGs - winds.descentKt, 150),
+      distNm: stillDescent.distNm,
+    );
     final cruiseNM = math.max(
       distanceNM - climb.distNm - accel.distNm - descent.distNm,
       0.0,
@@ -355,7 +372,9 @@ class ConcordeLogic {
     final cruiseSegments = cruiseLevels.map((fl) {
       final tasKT = math.max(cruiseTasKtForFL(fl.toDouble()), 1.0);
       final flowKgH = cruiseFuelFlowKgHAtFL(fl.toDouble());
-      final timeH = perLevelNm / tasKT;
+      // Ground speed through the air mass: the burn per hour is unchanged,
+      // a headwind just takes longer over the same ground.
+      final timeH = perLevelNm / math.max(tasKT - winds.cruiseKt, 150);
       var burnKg = 0.0;
       if (supersonic && weightKg != null) {
         final steps = math.max(1, (perLevelNm / 25).ceil());
@@ -376,7 +395,9 @@ class ConcordeLogic {
         distNm: perLevelNm,
         timeH: timeH,
         burnKg: burnKg,
-        burnKgPerNm: perLevelNm > 0 ? burnKg / perLevelNm : flowKgH / tasKT,
+        burnKgPerNm: perLevelNm > 0
+            ? burnKg / perLevelNm
+            : flowKgH / math.max(tasKT - winds.cruiseKt, 150),
         tasKt: tasKT,
       );
     }).toList();
@@ -385,8 +406,9 @@ class ConcordeLogic {
     final cruiseKg = cruiseSegments.fold(0.0, (s, seg) => s + seg.burnKg);
     final descentKg = descent.timeH * f.descentFuelFlowKgH;
 
+    // Ground speed + headwind = true airspeed.
     final avgCruiseTasKt = cruiseTimeH > 0
-        ? cruiseNM / cruiseTimeH
+        ? cruiseNM / cruiseTimeH + winds.cruiseKt
         : cruiseTasKtForFL(targetFL);
     final avgCruiseBurnKgPerNm = cruiseNM > 0
         ? cruiseKg / cruiseNM
@@ -411,6 +433,7 @@ class ConcordeLogic {
       selectedCruiseFl: selectedFL.toInt(),
       supersonic: supersonic,
       flCappedForDistance: capped,
+      winds: winds,
     );
   }
 
@@ -510,7 +533,9 @@ class ConcordeLogic {
   /// plus a typical airway inefficiency (~4%) plus SID/STAR/approach track
   /// miles (~40 nm) the great circle doesn't cover.
   static const double routeInefficiencyFactor = 1.04;
-  static const double terminalProceduresNm = 40;
+  static const double terminalProceduresNm =
+      TerminalAllowance.defaultDepNm + TerminalAllowance.defaultArrNm;
+
   static double estimatedRouteDistanceNm(double greatCircleNm) =>
       greatCircleNm <= 0
       ? 0

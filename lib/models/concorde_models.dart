@@ -58,6 +58,19 @@ class CruiseMissionProfile {
   /// the planned distance and the profile was flown lower/subsonic.
   final bool flCappedForDistance;
 
+  /// Forecast headwind per phase the profile was built with ([PhaseWinds
+  /// .calm] = still air), and its time-weighted average over the flight.
+  final PhaseWinds winds;
+  double get avgHeadwindKt {
+    final t = totalTimeH;
+    if (t <= 0) return 0;
+    return (winds.climbKt * climb.timeH +
+            winds.accelKt * accel.timeH +
+            winds.cruiseKt * cruise.timeH +
+            winds.descentKt * descent.timeH) /
+        t;
+  }
+
   const CruiseMissionProfile({
     required this.climb,
     required this.accel,
@@ -77,6 +90,7 @@ class CruiseMissionProfile {
     required this.selectedCruiseFl,
     required this.supersonic,
     required this.flCappedForDistance,
+    this.winds = PhaseWinds.calm,
   });
 }
 
@@ -301,7 +315,71 @@ class RoutePoint {
   final String ident;
   final double lat;
   final double lon;
-  const RoutePoint(this.ident, this.lat, this.lon);
+
+  /// Distance flown from the previous point to this one along the real
+  /// route (procedure turns and arcs included), when the plan gives it
+  /// (SimBrief navlog `distance`). Null -> the straight great-circle leg.
+  final double? legNm;
+
+  /// True track (deg) of the leg ending here, and the forecast winds at
+  /// this fix by level (SimBrief `track_true` / `wind_data`), when known.
+  final double? trackDeg;
+  final List<WindLevel> winds;
+  const RoutePoint(
+    this.ident,
+    this.lat,
+    this.lon, {
+    this.legNm,
+    this.trackDeg,
+    this.winds = const [],
+  });
+}
+
+/// Forecast wind at one level: FROM [dirDeg] (true) at [speedKt].
+class WindLevel {
+  final double altFt, dirDeg, speedKt;
+  const WindLevel(this.altFt, this.dirDeg, this.speedKt);
+}
+
+/// Average headwind per flight phase (kt, + = headwind, - = tailwind).
+class PhaseWinds {
+  final double climbKt, accelKt, cruiseKt, descentKt;
+  const PhaseWinds({
+    this.climbKt = 0,
+    this.accelKt = 0,
+    this.cruiseKt = 0,
+    this.descentKt = 0,
+  });
+  static const calm = PhaseWinds();
+
+  Map<String, double> toJson() => {
+    'climb': climbKt,
+    'accel': accelKt,
+    'cruise': cruiseKt,
+    'descent': descentKt,
+  };
+}
+
+/// Track miles flown on the departure (SID) and arrival (STAR + approach)
+/// procedures that a straight fix-to-fix line doesn't cover -- runway to
+/// the first fix, and the STAR's end to touchdown. Only needed when the
+/// plan has no real leg distances (files, manual entry); SimBrief's navlog
+/// legs already include them ([none]). Kept at the ENDS of the route for the
+/// live distance to destination and top of descent, never spread evenly.
+class TerminalAllowance {
+  final double depNm, arrNm;
+  const TerminalAllowance({
+    this.depNm = defaultDepNm,
+    this.arrNm = defaultArrNm,
+  });
+
+  /// Typical: a SID from the runway to its first fix ~15 nm, a STAR's end
+  /// to the runway (transition, vectors, final) ~25 nm.
+  static const double defaultDepNm = 15;
+  static const double defaultArrNm = 25;
+  static const none = TerminalAllowance(depNm: 0, arrNm: 0);
+
+  double get totalNm => depNm + arrNm;
 }
 
 /// The planned route's fixes, tied to the airport pair they were imported
@@ -312,9 +390,18 @@ class PlannedRoute {
 
   /// Fixes in order, excluding the two airports themselves.
   final List<RoutePoint> fixes;
+
+  /// The destination as the route's last navlog entry: final leg distance
+  /// to the runway, its track and winds (SimBrief), else null.
+  final RoutePoint? arrival;
+  double? get arrivalLegNm => arrival?.legNm;
   const PlannedRoute({
     required this.departureIcao,
     required this.arrivalIcao,
     required this.fixes,
+    this.arrival,
   });
+
+  /// Every leg that has data: the fixes plus the final leg.
+  List<RoutePoint> get legs => [...fixes, ?arrival];
 }

@@ -90,28 +90,44 @@ final liveNavProvider = Provider<LiveNav?>((ref) {
   final dest = ref.watch(arrAirportProvider);
   LiveFlightPrediction? prediction;
   if (dest != null) {
-    // Distance still to fly along the planned route, or the great circle
-    // scaled by this plan's route/great-circle ratio when no fixes exist.
+    // Distance still to fly: along the fix line (or the great circle when
+    // there are no fixes), plus the SID / STAR track miles the line
+    // doesn't cover, kept at the ends where they're flown. Spreading them
+    // evenly over the route put the top of descent too late.
     final polyline = ref.watch(routePolylineProvider);
-    // The fix-by-fix polyline is usually shorter than the planned route
-    // distance (SimBrief's includes SID/STAR turns and the navlog skips
-    // procedure legs), so scale it to the planned distance -- otherwise the
-    // aircraft looks well en route while still at the gate.
     final planned = ref.watch(plannedDistanceProvider);
-    final polylineNm = polyline != null ? RouteMath.polylineNm(polyline) : 0.0;
-    final polyScale = polylineNm > 1 && planned > 0
-        ? planned / polylineNm
-        : 1.0;
-    final dist = polyline != null
-        ? RouteMath.remainingAlongRouteNm(t.latitude, t.longitude, polyline) *
-              polyScale
-        : ConcordeLogic.greatCircleNM(
-                t.latitude,
-                t.longitude,
-                dest.lat,
-                dest.lon,
-              ) *
-              ref.watch(routeFactorProvider);
+    final terminal = ref.watch(terminalAllowanceProvider);
+    final double lineNm, remainingLineNm, firstLegNm;
+    if (polyline != null) {
+      lineNm = RouteMath.polylineNm(polyline);
+      remainingLineNm = RouteMath.remainingAlongRouteNm(
+        t.latitude,
+        t.longitude,
+        polyline,
+      );
+      firstLegNm = RouteMath.polylineNm(polyline.take(2).toList());
+    } else {
+      final dep = ref.watch(depAirportProvider);
+      lineNm = dep == null
+          ? 0
+          : ConcordeLogic.greatCircleNM(dep.lat, dep.lon, dest.lat, dest.lon);
+      remainingLineNm = ConcordeLogic.greatCircleNM(
+        t.latitude,
+        t.longitude,
+        dest.lat,
+        dest.lon,
+      );
+      firstLegNm = 30;
+    }
+    final dist = lineNm > 1 && planned > 0
+        ? RouteMath.remainingRouteNm(
+            remainingLineNm: remainingLineNm,
+            lineNm: lineNm,
+            plannedNm: planned,
+            terminal: terminal,
+            firstLegNm: firstLegNm,
+          )
+        : remainingLineNm * ref.watch(routeFactorProvider);
     prediction = predictToDestination(
       distToDestNm: dist,
       // Descent distance is from the aircraft down to the destination
