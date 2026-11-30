@@ -1,6 +1,15 @@
 [
     {
         "date": "2026-11-30",
+        "title": "v6.3.2 \u2014 Correct Fuel and Flight Totals in the Logbook",
+        "items": [
+            "Fuel on board no longer reads low with full trim tanks: each tank's reading was capped at an approximate tank size, which under-read the fuel by up to ~6 t at the gate and on the takeoff roll (and in the Flight Monitor) until the fuller tank drained in cruise",
+            "Flights recorded with the new bridge have their fuel figures rebuilt from the sim's total weight, so block-out and takeoff fuel and the fuel trace are correct",
+            "Distance flown, supersonic time and reheat time were counted twice within each sim-clock second (about 18% too high on a 4x flight); they are now counted once, and logs from v6.2.0 on are corrected from their track"
+        ]
+    },
+    {
+        "date": "2026-11-30",
         "title": "v6.3.1 \u2014 Flights Saved During the Flight",
         "items": [
             "The logbook now saves the flight every 2 minutes while you fly, not only at takeoff, touchdown and block-in, so closing the app or a crash mid-flight loses at most the last 2 minutes of the track"
