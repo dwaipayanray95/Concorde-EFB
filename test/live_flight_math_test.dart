@@ -67,7 +67,13 @@ void main() {
         fuelOnBoardKg: 40000,
       );
       expect(p.distToDestNm, 1550);
-      expect(p.distToTodNm, closeTo(p.distToDestNm - (56000 / 300 + 30), 1));
+      expect(
+        p.distToTodNm,
+        closeTo(
+          p.distToDestNm - ConcordeLogic.estimateDescent(56000).distNm,
+          1,
+        ),
+      );
       expect(p.timeToDestH, inInclusiveRange(1.2, 1.8));
       expect(p.fuelAtDestKg, inInclusiveRange(10000, 20000));
     });

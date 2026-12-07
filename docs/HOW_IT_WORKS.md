@@ -99,12 +99,12 @@ Trip fuel is the sum of phase burns. The Mach 2 phases are calibrated against fl
 | Phase | Assumption | Fuel flow (4 engines) |
 |---|---|---|
 | Take-off allowance | 1,000 kg, added to departure only | (initial climb in reheat; the take-off roll is in the taxi fuel) |
-| Subsonic climb | 2,000 ft/min average, 360 kt ground speed, to FL240 | 26,000 kg/h |
+| Climb | Time and distance to each altitude from a table of logged climbs (about 7 min / 45 NM to FL240, 15 min / 120 NM to FL380). To FL240 on Mach 2 sectors, to the cruise level otherwise | 26,000 kg/h; 34,000 kg/h above FL240 on a low supersonic climb (reheat) |
 | Transonic acceleration + climb to cruise level | 16 min, 245 NM, M0.95 at ~FL240 to Mach 2 level at the selected FL | 34,000 kg/h |
 | Mach 2 cruise | Flown at the selected level. True airspeed ~1,170 kt | 21,000 kg/h at FL500, tapering linearly to 15,900 kg/h at FL600 |
 | Subsonic cruise (below FL410) | M0.95 | 15,000 kg/h |
 | Low supersonic cruise (short sectors, setting on by default) | Below FL410, at the fastest Mach the speed limit allows at that level (VMO 400 kt to FL320, rising to 530 kt at FL430, converted to Mach; MMO 2.04). Used from about FL345 up, where that is at least M1.2 | Burn = 77,700 x pressure ratio x Mach^2 kg/h (about 38 kg/nm along the speed limit), fitted to two logged short sectors |
-| Descent and approach | Distance = altitude / 300 + 30 NM. Ground speed 480 kt above FL410, 330 kt below | 8,500 kg/h |
+| Descent and approach | Time and distance from each altitude to touchdown, from a table of logged descents (about 25 min / 155 NM from FL380, 35 min / 240 NM from FL590) | 8,500 kg/h |
 
 Other fuel figures:
 

@@ -35,8 +35,8 @@ void main() {
       expect(p.tripKg / p.totalTimeH, inInclusiveRange(15000, 19000));
     });
 
-    test('fuel to Mach 2 at cruise FL is 14-18 t (logged ~14 t)', () {
-      expect(p.climbKg + p.accelKg, inInclusiveRange(14000, 18000));
+    test('fuel to Mach 2 at cruise FL is 13-18 t (logged 13.3-14.2 t)', () {
+      expect(p.climbKg + p.accelKg, inInclusiveRange(13000, 18000));
     });
 
     test('Mach 2 cruise burn 12.5-14.5 kg/nm (logged ~13.7)', () {

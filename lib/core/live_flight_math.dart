@@ -98,7 +98,7 @@ class LiveFlightPrediction {
 /// distance still to fly along the route (see [RouteMath]). It is split
 /// into "cruise until TOD" flown at the current ground speed and
 /// smoothed fuel flow, plus the descent segment from the current altitude
-/// using the same descent model as the planner (3 nm / 1,000 ft + 30 nm,
+/// using the same descent model as the planner (logged descent table,
 /// descent fuel flow).
 LiveFlightPrediction predictToDestination({
   required double distToDestNm,

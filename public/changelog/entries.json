@@ -1,6 +1,16 @@
 [
     {
         "date": "2026-12-07",
+        "title": "v6.6.0 — Climb and Descent Times by Altitude",
+        "items": [
+            "Climb and descent now take the time and distance your logged flights actually took to reach (or leave) each altitude, instead of a fixed climb rate and a fixed 3 NM per 1,000 ft: about 7 minutes to FL240 and 15 to FL380, and about 25 minutes down from FL380 and 35 from FL590",
+            "Planned flight times now match logged flights to within a few minutes; short sectors were planned up to 17 minutes too long",
+            "The top of descent in the Flight Monitor uses the same descent table, so it now depends on how high you are",
+            "Low supersonic climbs plan reheat fuel above FL240, as flown"
+        ]
+    },
+    {
+        "date": "2026-12-07",
         "title": "v6.5.0 — Supersonic on Short Sectors",
         "items": [
             "New setting, on by default: sectors too short for Mach 2 are planned supersonic below FL410 instead of at M0.95",

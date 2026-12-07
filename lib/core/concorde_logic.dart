@@ -221,37 +221,90 @@ class ConcordeLogic {
   static const double minSupersonicCruiseNm = 100;
   static const double minSubsonicCruiseNm = 20;
 
-  /// Takeoff + climb at ~2,000 fpm average (departure procedures, 250 kt
-  /// below FL100 included), ~360 kt average ground speed.
-  static ProfileSegment estimateClimb(
-    double toAltFt, {
-    double avgFpm = 2000,
-    double avgGSkt = 360,
-  }) {
-    final tH = math.max(toAltFt, 0.0) / math.max(avgFpm, 100.0) / 60.0;
-    return ProfileSegment(timeH: tH, distNm: tH * math.max(avgGSkt, 200.0));
+  /// Climb from lift-off to an altitude above the field: (1,000 ft, min,
+  /// nm). Medians of 25 logged DC Designs flights (Dec 2026; above FL240
+  /// subsonic / low supersonic climbs only -- Mach 2 sectors switch to the
+  /// transonic acceleration there). Departure procedures and the 250 kt
+  /// segment are inside the figures.
+  static const List<(double, double, double)> climbTable = [
+    (0, 0, 0),
+    (5, 1.7, 7),
+    (10, 3.3, 15),
+    (15, 4.9, 26),
+    (20, 6.3, 38),
+    (24, 7.4, 45),
+    (28, 8.6, 56),
+    (32, 10.3, 72),
+    (36, 13.5, 100),
+    (40, 17.0, 140),
+  ];
+
+  /// Descent from an altitude above the field to touchdown, deceleration
+  /// and approach included: (1,000 ft, min, nm). Medians of the same logged
+  /// flights; descents from FL200-300 are fast (4,000-8,000 fpm at idle),
+  /// the last 10,000 ft and the approach take most of the time.
+  static const List<(double, double, double)> descentTable = [
+    (0, 0, 0),
+    (5, 8.7, 34),
+    (10, 15.5, 61),
+    (15, 18.5, 87),
+    (20, 20.1, 109),
+    (24, 20.2, 114),
+    (28, 20.9, 119),
+    (32, 21.7, 132),
+    (36, 23.2, 143),
+    (40, 26.6, 163),
+    (45, 31.2, 181),
+    (50, 32.9, 205),
+    (55, 33.8, 226),
+    (60, 35.0, 245),
+  ];
+
+  /// (minutes, nm) at [altFt] in [table], linear between rows and
+  /// extrapolated from the last two rows above the top.
+  static (double, double) _lookup(
+    List<(double, double, double)> table,
+    double altFt,
+  ) {
+    final k = math.max(altFt, 0.0) / 1000;
+    var i = 1;
+    while (i < table.length - 1 && table[i].$1 < k) {
+      i++;
+    }
+    final a = table[i - 1], b = table[i];
+    final t = (k - a.$1) / (b.$1 - a.$1);
+    return (a.$2 + (b.$2 - a.$2) * t, a.$3 + (b.$3 - a.$3) * t);
   }
 
-  /// Deceleration + descent + approach: 3 nm per 1,000 ft plus 30 nm for
-  /// deceleration/approach. Supersonic descents begin at Mach 2, so the
-  /// average ground speed is higher than a subsonic one.
-  static ProfileSegment estimateDescent(
-    double fromAltFt, {
-    double? avgGSkt,
-    double bufferNM = 30,
-  }) {
-    final alt = math.max(fromAltFt, 0.0);
-    final dist = alt / 300.0 + bufferNM;
-    final gs = avgGSkt ?? (alt >= supersonicMinFl * 100 ? 480.0 : 330.0);
-    return ProfileSegment(timeH: dist / math.max(gs, 150.0), distNm: dist);
+  /// Takeoff + climb to [toAltFt] above the field, from [climbTable]. The
+  /// climb takes a fixed time, so a headwind shortens the ground covered.
+  static ProfileSegment estimateClimb(double toAltFt, {double headwindKt = 0}) {
+    final (min, nm) = _lookup(climbTable, toAltFt);
+    final tH = min / 60;
+    return ProfileSegment(
+      timeH: tH,
+      distNm: math.max(nm - headwindKt * tH, nm * 0.3),
+    );
+  }
+
+  /// Deceleration + descent + approach from [fromAltFt] above the field,
+  /// from [descentTable] (still air: wind is applied by the caller).
+  static ProfileSegment estimateDescent(double fromAltFt) {
+    final (min, nm) = _lookup(descentTable, fromAltFt);
+    return ProfileSegment(timeH: min / 60, distNm: nm);
   }
 
   /// Highest subsonic FL whose climb + descent (+ a short cruise) fit in
   /// [distanceNM] -- so a 150 nm hop isn't planned with a climb to FL290.
   static double maxSubsonicFlForDistance(double distanceNM) {
-    // climb dist = FL*100/2000/60*360 = 0.3*FL ; descent = FL/3 + 30
-    final fl = (distanceNM - 30 - minSubsonicCruiseNm) / (0.3 + 1 / 3);
-    return ((fl / 10).floor() * 10).clamp(50, 400).toDouble();
+    for (var fl = 400.0; fl > 50; fl -= 10) {
+      final need =
+          estimateClimb(fl * 100).distNm +
+          estimateDescent(fl * 100).distNm +
+          minSubsonicCruiseNm;
+      if (need <= distanceNM) return fl;
+    }
+    return 50;
   }
 
   static List<int> buildCruiseClimbLevels(double initialFL, double targetFL) {
@@ -364,10 +417,7 @@ class ConcordeLogic {
     if (supersonic) {
       targetFL = selectedFL;
       initialFL = targetFL;
-      climb = estimateClimb(
-        transonicStartFl * 100,
-        avgGSkt: 360 - winds.climbKt,
-      );
+      climb = estimateClimb(transonicStartFl * 100, headwindKt: winds.climbKt);
       accel = ProfileSegment(
         timeH: transonicAccelTimeH,
         distNm: math.max(
@@ -384,7 +434,7 @@ class ConcordeLogic {
       targetFL = math.min(wanted, maxFl);
       if (targetFL < wanted) capped = true;
       initialFL = targetFL;
-      climb = estimateClimb(targetFL * 100, avgGSkt: 360 - winds.climbKt);
+      climb = estimateClimb(targetFL * 100, headwindKt: winds.climbKt);
       accel = const ProfileSegment(timeH: 0, distNm: 0);
       accelKg = 0;
     }
@@ -407,8 +457,17 @@ class ConcordeLogic {
       0.0,
     );
 
+    // A low supersonic climb accelerates in reheat above FL240: logged
+    // ~33-35 t/h there (Dec 2026), the transonic acceleration rate.
+    final reheatClimbH = lowSs
+        ? math.max(
+            climb.timeH - estimateClimb(transonicStartFl * 100).timeH,
+            0.0,
+          )
+        : 0.0;
     final climbKg =
-        climb.timeH * f.climbFuelFlowKgH +
+        (climb.timeH - reheatClimbH) * f.climbFuelFlowKgH +
+        reheatClimbH * f.transonicAccelFuelFlowKgH +
         (includeTakeoff && distanceNM > 0 ? f.takeoffAllowanceKg : 0.0);
 
     // Weight term (Mach 2 phases only -- the only ones with logged data):

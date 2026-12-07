@@ -63,4 +63,26 @@ void main() {
       );
     });
   });
+
+  group('climb and descent by altitude (logged tables)', () {
+    test('higher levels take longer to climb to and descend from', () {
+      final c24 = ConcordeLogic.estimateClimb(24000);
+      final c38 = ConcordeLogic.estimateClimb(38000);
+      expect(c24.timeH * 60, closeTo(7.4, 0.1));
+      expect(c38.timeH * 60, closeTo(15.25, 0.1));
+      expect(c38.distNm, greaterThan(c24.distNm));
+      final d38 = ConcordeLogic.estimateDescent(38000);
+      final d59 = ConcordeLogic.estimateDescent(59000);
+      expect(d38.timeH * 60, closeTo(24.9, 0.1));
+      expect(d59.distNm, closeTo(241, 1));
+      expect(d59.timeH, greaterThan(d38.timeH));
+    });
+
+    test('a headwind shortens the ground covered in the climb', () {
+      final calm = ConcordeLogic.estimateClimb(24000);
+      final head = ConcordeLogic.estimateClimb(24000, headwindKt: 40);
+      expect(head.timeH, calm.timeH);
+      expect(head.distNm, closeTo(calm.distNm - 40 * calm.timeH, 0.01));
+    });
+  });
 }

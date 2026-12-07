@@ -14,7 +14,7 @@ no `src/ConcordeEFB.tsx` or `src-tauri/` in this codebase anymore — do not loo
 - Framework: Flutter (Dart), single codebase for Desktop (Windows primary, macOS packaging
   present), Mobile (Android, with AdMob), and Web (GitHub Pages, static marketing/changelog only).
 - State management: `flutter_riverpod` (v3, `Notifier`/`NotifierProvider` style).
-- Current version: `6.5.0+120` in `pubspec.yaml` (`version: name+buildNumber`). Keep this and the
+- Current version: `6.6.0+121` in `pubspec.yaml` (`version: name+buildNumber`). Keep this and the
   `public/changelog/entries.json` in sync — README no longer carries its own changelog, it just
   links to that page.
 - **Versioning rule (mandatory for every agent):** every change that alters user-visible behavior
@@ -67,9 +67,9 @@ the sim this app targets) gives a number, it wins; the code comments cite it. Co
 - Weights (`ConcordeLogic.computeWeights`): ZFW = OEW + pax; fuel on board = min(block + extra,
   capacity); ramp = ZFW + FOB; TOW = ramp - taxi; LW = TOW - trip.
 - Trip fuel (`buildCruiseMissionProfile`) = sum of phases, each fuel flow x phase time:
-  takeoff allowance 1 t (roll is in taxi fuel) + subsonic climb to FL240 (manual: reheat on at FL240/M0.95, off at M1.7) (26 t/h, 2,000 fpm, 360 kt GS) -> transonic accel
+  takeoff allowance 1 t (roll is in taxi fuel) + subsonic climb to FL240 (manual: reheat on at FL240/M0.95, off at M1.7) (26 t/h; time/distance from `ConcordeLogic.climbTable`, logged medians) -> transonic accel
   + climb to the selected FL (16 min, 245 nm, 34 t/h) -> Mach 2.04 cruise AT the selected FL (TAS ~1,170 kt;
-  21 t/h at FL500 tapering to 15.9 t/h at FL600) -> decel/descent (3 nm/1000 ft + 30 nm, 8.5 t/h).
+  21 t/h at FL500 tapering to 15.9 t/h at FL600) -> decel/descent (`descentTable`, logged medians, 8.5 t/h).
   Mach 2 phases are fitted to logged DC Designs flights (v6.2.0); climb/descent left slightly high on purpose.
   Mach 2 accel + cruise burn x (W/ref)^1.0 (refs 140 t / 126 t, `mach2*` constants) when `towKg` is passed;
   `missionProfileProvider` iterates trip <-> TOW 3 times. Subsonic phases are not weight-scaled.
@@ -338,6 +338,7 @@ pipeline (APK/DMG/Windows EXE via Inno Setup).
 - v6.3.2: `computeTankFills` no longer caps a real tank reading at `tankCapacitiesKg` (approximate, trim tanks too small -> FOB under-read ~6 t at block-out); bounded only by total capacity. Tracker sim-time step: a 0 zulu step counts 0 (it fell back to wall dt -> totals ~1.2-1.75x); clock jumps use wall dt x simRate. New logs carry `perf.statsV2`. `recomputeStatsFromTrack` now REPLACES distance/supersonic/reheat with the track figure (window cut by track order, since zulu can jump back) for any log without `statsV2`; `recomputeFuelFromWeight` rebuilds the fuel column + milestone fuel as total weight (col 14) minus the end-of-flight weight-fuel offset when the offset varies > 300 kg (`perf.fuelFromWeight`). Older logs without total weight can't be fuel-corrected, so the v6.2.0 climb/accel refit may be biased low.
 - v6.4.0: fuel refit from 6 Dec-2026 flights with fuel rebuilt from total weight: `takeoffAllowanceKg` 2 t -> 1 t (taxi + roll burned 1.8-2.8 t, inside the 2.5 t taxi default, so 2 t counted the roll twice), `supersonicCruiseFuelFlowKgHAtFl600` 15.0 -> 15.9 t/h (FL590 cruised +4-7 %). Replay (plan vs airborne burn): Mach 2 sectors +1.2 / -1.5 / +5.0 %. Not modelled: low supersonic (M1.2-1.4 at FL370-390) on sectors the planner plans subsonic -- logged 24-27 t/h, one such flight replays 9 % short.
 - v6.5.0: "Supersonic on short sectors" setting (Settings dialog, `shortSectorSupersonicProvider`, pref `short_sector_supersonic`, default ON; toggling re-runs `autoPlan`): sectors too short for Mach 2 plan low supersonic at the speed limit for the level (`ConcordeLogic.vmoKcasAtFl` / `maxMachAtFl`; the DC manual has no VMO schedule, this is the published Concorde envelope) with flow fitted to EFHK-EFKT / VCBI-VOBL (replay +0.4 % / +20 %, the latter flew below the limit). `CruiseMissionProfile.lowSupersonic` / `cruiseMach`; fuel strip shows `FL380 M1.38`; logbook `fuelPlan.lowSupersonic/cruiseMach`; `liveNavProvider` predicts pre-cruise with the profile's cruise flow. Live alerts still only check MMO (no VMO overspeed alert yet).
+- v6.6.0: climb / descent time and distance by altitude from `ConcordeLogic.climbTable` / `descentTable` (medians of 25 logged flights; replaces 2,000 fpm / 360 kt and 3 nm per 1,000 ft + 30 nm), linear with extrapolation; `estimateClimb(alt, headwindKt:)` (fixed time), `estimateDescent(alt)` (still air; also drives the live TOD); `maxSubsonicFlForDistance` searches the tables. Low supersonic climbs burn `transonicAccelFuelFlowKgH` above FL240. Replay: planned airborne time within 1-4 min on all 6 Dec flights (was up to 17 min long); fuel Mach 2 +1.0 / -3.7 / +2.5 %, low supersonic -6.0 / +12.3 %.
 
 Keep this list rolling forward — append new notable changes here as they land, don't let it go
 stale like the old React-era version of this file did.
