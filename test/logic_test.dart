@@ -8,7 +8,7 @@ void main() {
       final f600 = ConcordeLogic.cruiseFuelFlowKgHAtFL(600);
 
       expect(f600, lessThan(f500));
-      expect(f600, closeTo(15000, 1));
+      expect(f600, closeTo(15900, 1));
     });
 
     test(

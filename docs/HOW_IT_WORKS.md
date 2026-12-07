@@ -98,10 +98,10 @@ Trip fuel is the sum of phase burns. The Mach 2 phases are calibrated against fl
 
 | Phase | Assumption | Fuel flow (4 engines) |
 |---|---|---|
-| Take-off allowance | 2,000 kg, added to departure only | (reheat roll and initial climb) |
+| Take-off allowance | 1,000 kg, added to departure only | (initial climb in reheat; the take-off roll is in the taxi fuel) |
 | Subsonic climb | 2,000 ft/min average, 360 kt ground speed, to FL240 | 26,000 kg/h |
 | Transonic acceleration + climb to cruise level | 16 min, 245 NM, M0.95 at ~FL240 to Mach 2 level at the selected FL | 34,000 kg/h |
-| Mach 2 cruise | Flown at the selected level. True airspeed ~1,170 kt | 21,000 kg/h at FL500, tapering linearly to 15,000 kg/h at FL600 |
+| Mach 2 cruise | Flown at the selected level. True airspeed ~1,170 kt | 21,000 kg/h at FL500, tapering linearly to 15,900 kg/h at FL600 |
 | Subsonic cruise (below FL410) | M0.95 | 15,000 kg/h |
 | Descent and approach | Distance = altitude / 300 + 30 NM. Ground speed 480 kt above FL410, 330 kt below | 8,500 kg/h |
 

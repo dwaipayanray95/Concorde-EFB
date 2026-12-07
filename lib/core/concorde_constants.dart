@@ -68,9 +68,13 @@ class _Fuel {
   /// Subsonic climb (dry power) to the transonic acceleration level.
   final double climbFuelFlowKgH = 26000.0;
 
-  /// Takeoff roll + initial climb in full reheat (~1.5 min at ~80-90 t/h),
-  /// added to the departure climb only (not to an alternate climb-out).
-  final double takeoffAllowanceKg = 2000.0;
+  /// Initial climb in full reheat after lift-off, added to the departure
+  /// climb only (not to an alternate climb-out). The takeoff roll itself is
+  /// in the taxi fuel: logged taxi + roll burned 1.8-2.8 t (Dec 2026, 6
+  /// flights), inside the 2.5 t taxi default. Was 2 t, which counted the
+  /// roll twice (logged climbs came in 1-3 t under plan); 1 t keeps a
+  /// small margin -- with 0 a Mach 2 sector replayed 6 % short.
+  final double takeoffAllowanceKg = 1000.0;
 
   /// Transonic acceleration M0.95 -> Mach 2 AND the climb to the cruise
   /// FL (reheat on to ~M1.7, then max-dry climb). Logged average ~34 t/h
@@ -86,7 +90,10 @@ class _Fuel {
   /// FL580-600, ~14.5 t/h above FL600, 20+ t/h below FL560 (where the
   /// sim is still climbing at Mach 2).
   final double supersonicCruiseFuelFlowKgHAtFl500 = 21000.0;
-  final double supersonicCruiseFuelFlowKgHAtFl600 = 15000.0;
+  /// FL600 raised from 15.0 t/h (Dec 2026): with fuel rebuilt from the
+  /// sim's total weight, two FL590 sectors cruised at +4-7 % over plan
+  /// (FL570 matched).
+  final double supersonicCruiseFuelFlowKgHAtFl600 = 15900.0;
 
   /// Weight term for the Mach 2 phases (applied when the planner passes a
   /// takeoff weight). The flows above were measured at these average
