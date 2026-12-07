@@ -1,6 +1,16 @@
 [
     {
         "date": "2026-12-07",
+        "title": "v6.5.0 — Supersonic on Short Sectors",
+        "items": [
+            "New setting, on by default: sectors too short for Mach 2 are planned supersonic below FL410 instead of at M0.95",
+            "The cruise Mach is the fastest the speed limit allows at the planned level (for example about M1.32 at FL370, M1.50 at FL400), and the planner picks the highest level that fits below FL410",
+            "Fuel for these sectors comes from your logged short supersonic flights (about 38 kg per nautical mile); the fuel release header now shows the cruise Mach next to the flight level",
+            "Turn it off in Settings to plan short sectors subsonic at M0.95 as before"
+        ]
+    },
+    {
+        "date": "2026-12-07",
         "title": "v6.4.0 — Fuel Model Refit from Your Logged Flights",
         "items": [
             "Trip fuel no longer counts the takeoff roll twice: the roll is already in the taxi fuel (logged taxi plus roll burned 1.8-2.8 t), so the takeoff allowance is now 1 t instead of 2 t",

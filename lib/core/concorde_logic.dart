@@ -147,6 +147,58 @@ class ConcordeLogic {
   static const double supersonicMinFl = 410;
   static const double subsonicCruiseMach = 0.95;
 
+  /// VMO (kt CAS) by flight level: Concorde's published VMO/MMO envelope
+  /// (BA Flying Manual; the DC Designs manual only gives MMO 2.04 and the
+  /// 127 C nose limit): 400 kt to FL320, rising linearly to 530 kt at
+  /// FL430, 530 kt above -- where it meets MMO 2.04 at about FL510.
+  static double vmoKcasAtFl(double fl) {
+    if (fl <= 320) return 400;
+    if (fl <= 430) return 400 + 130 * (fl - 320) / 110;
+    return 530;
+  }
+
+  /// ISA static pressure ratio p / p0 at [altFt].
+  static double pressureRatioAtFt(double altFt) => altFt < 36089
+      ? math.pow(1 - 6.87559e-6 * altFt, 5.2559).toDouble()
+      : 0.22336 * math.exp(-4.80634e-5 * (altFt - 36089));
+
+  /// Highest Mach allowed at [fl]: the VMO CAS converted to Mach at that
+  /// level (subsonic / Rayleigh pitot relations), capped at MMO.
+  static double maxMachAtFl(double fl) {
+    final cas = vmoKcasAtFl(fl);
+    final qcOverP0 = math.pow(1 + 0.2 * math.pow(cas / 661.4788, 2), 3.5) - 1;
+    final r = qcOverP0 / pressureRatioAtFt(fl * 100);
+    var m = math.sqrt(5 * (math.pow(r + 1, 2 / 7) - 1));
+    if (m > 1) {
+      // Rayleigh supersonic pitot formula, solved by Newton iteration.
+      for (var i = 0; i < 30; i++) {
+        final k = 166.92158 * math.pow(m, 7) / math.pow(7 * m * m - 1, 2.5);
+        final f = k - 1 - r;
+        final d = k * (7 / m - 35 * m / (7 * m * m - 1));
+        m -= f / d;
+      }
+    }
+    return math.min(m, ConcordeConstants.speeds.mmo);
+  }
+
+  /// Low supersonic cruise for sectors too short for Mach 2 (owner
+  /// setting, on by default): at the planned level below FL410, as fast as
+  /// the speed limit allows there ([maxMachAtFl]), when that is at least
+  /// [lowSupersonicMinMach] (about FL345 up).
+  static const double lowSupersonicMinMach = 1.2;
+
+  /// Burn ~ dynamic pressure (p x M^2) at constant drag coefficient:
+  /// flow = k x (p / p0) x M^2. Fitted to two logged sectors (Dec 2026:
+  /// EFHK-EFKT M1.29 at 36,900 ft, 27.1 t/h; VCBI-VOBL M1.23 at 38,500 ft,
+  /// 23.9 t/h; top of climb to top of descent, reheat acceleration
+  /// included). Along the VMO line this is ~38 kg/nm at every level.
+  /// Supersonic drag coefficient actually falls with Mach, so higher
+  /// Machs plan on the safe side.
+  static const double lowSupersonicFlowK = 77700;
+
+  static double lowSupersonicFlowKgH(double fl, double mach) =>
+      lowSupersonicFlowK * pressureRatioAtFt(fl * 100) * mach * mach;
+
   /// Subsonic level used when a supersonic FL was selected but the sector
   /// is too short to go supersonic.
   static const double subsonicFallbackFl = 290;
@@ -231,6 +283,7 @@ class ConcordeLogic {
     double distanceNm, {
     String? direction,
     double? simbriefFl,
+    bool lowSupersonic = false,
   }) {
     final levels = direction != null
         ? nonRvsmValidFLs(direction)
@@ -252,11 +305,11 @@ class ConcordeLogic {
       direction,
     );
     // Concorde cruises subsonic most efficiently around FL290 (M0.95), so
-    // suggest that (or the highest level that fits, if lower).
-    final suggested = math.min(
-      maxFit,
-      _snapSubsonicDown(subsonicFallbackFl, direction),
-    );
+    // suggest that (or the highest level that fits, if lower). Low
+    // supersonic is flown as high as fits below FL410.
+    final suggested = lowSupersonic
+        ? maxFit
+        : math.min(maxFit, _snapSubsonicDown(subsonicFallbackFl, direction));
     // SimBrief's level is kept when it fits and is at least as good as the
     // suggestion; a lower SimBrief level (airliner-style) is raised to the
     // suggestion, a too-high one is lowered to what fits.
@@ -289,6 +342,7 @@ class ConcordeLogic {
     bool includeTakeoff = true,
     double? towKg,
     PhaseWinds winds = PhaseWinds.calm,
+    bool lowSupersonic = false,
   }) {
     final f = ConcordeConstants.fuel;
     final distanceNM = math.max(plannedDistanceNM, 0.0);
@@ -335,6 +389,11 @@ class ConcordeLogic {
       accelKg = 0;
     }
 
+    // Short sector flown low supersonic instead of M0.95 (owner setting).
+    final lowSsMach = maxMachAtFl(targetFL);
+    final lowSs =
+        lowSupersonic && !supersonic && lowSsMach >= lowSupersonicMinMach;
+
     final stillDescent = estimateDescent(targetFL * 100);
     final descentGs = stillDescent.timeH > 0
         ? stillDescent.distNm / stillDescent.timeH
@@ -370,8 +429,15 @@ class ConcordeLogic {
     final cruiseLevels = buildCruiseClimbLevels(initialFL, targetFL);
     final perLevelNm = cruiseNM / cruiseLevels.length;
     final cruiseSegments = cruiseLevels.map((fl) {
-      final tasKT = math.max(cruiseTasKtForFL(fl.toDouble()), 1.0);
-      final flowKgH = cruiseFuelFlowKgHAtFL(fl.toDouble());
+      final tasKT = math.max(
+        lowSs
+            ? lowSsMach * speedOfSoundKtAtFL(fl.toDouble())
+            : cruiseTasKtForFL(fl.toDouble()),
+        1.0,
+      );
+      final flowKgH = lowSs
+          ? lowSupersonicFlowKgH(fl.toDouble(), lowSsMach)
+          : cruiseFuelFlowKgHAtFL(fl.toDouble());
       // Ground speed through the air mass: the burn per hour is unchanged,
       // a headwind just takes longer over the same ground.
       final timeH = perLevelNm / math.max(tasKT - winds.cruiseKt, 150);
@@ -409,10 +475,15 @@ class ConcordeLogic {
     // Ground speed + headwind = true airspeed.
     final avgCruiseTasKt = cruiseTimeH > 0
         ? cruiseNM / cruiseTimeH + winds.cruiseKt
-        : cruiseTasKtForFL(targetFL);
+        : (lowSs
+              ? lowSsMach * speedOfSoundKtAtFL(targetFL)
+              : cruiseTasKtForFL(targetFL));
     final avgCruiseBurnKgPerNm = cruiseNM > 0
         ? cruiseKg / cruiseNM
-        : cruiseFuelFlowKgHAtFL(targetFL) / math.max(avgCruiseTasKt, 1.0);
+        : (lowSs
+                  ? lowSupersonicFlowKgH(targetFL, lowSsMach)
+                  : cruiseFuelFlowKgHAtFL(targetFL)) /
+              math.max(avgCruiseTasKt, 1.0);
 
     return CruiseMissionProfile(
       climb: climb,
@@ -434,6 +505,14 @@ class ConcordeLogic {
       supersonic: supersonic,
       flCappedForDistance: capped,
       winds: winds,
+      lowSupersonic: lowSs,
+      cruiseMach: supersonic
+          ? ConcordeConstants.speeds.cruiseMach
+          : (lowSs
+                ? lowSsMach
+                : (targetFL >= 250
+                      ? subsonicCruiseMach
+                      : math.max(0.55, subsonicCruiseMach * targetFL / 250))),
     );
   }
 
@@ -634,9 +713,9 @@ class ConcordeLogic {
       140.0,
       (ConcordeConstants.speeds.vrefAtMlwKt * s).roundToDouble(),
     );
-    final windAdditive = (math.max(headwindKt ?? 0.0, 0.0) / 2 +
-            math.max(gustIncrementKt, 0.0))
-        .clamp(0.0, 10.0);
+    final windAdditive =
+        (math.max(headwindKt ?? 0.0, 0.0) / 2 + math.max(gustIncrementKt, 0.0))
+            .clamp(0.0, 10.0);
     final vtt = (vref + ConcordeConstants.speeds.vttAdditiveKt + windAdditive)
         .roundToDouble();
     final vapp = ConcordeConstants.speeds.fixedVappKt;

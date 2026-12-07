@@ -243,7 +243,7 @@ class CruiseAndFuelSection extends ConsumerWidget {
                 ),
                 subtitle:
                     '${_sourceLabel(ref.watch(flightPlanSourceProvider))} • '
-                    'FL${mission.targetCruiseFl} • '
+                    'FL${mission.targetCruiseFl} M${mission.cruiseMach.toStringAsFixed(2)} • '
                     '${numFormat.format(ref.watch(plannedDistanceProvider).round())} NM • '
                     'ETE ${_formatHoursMinutes(mission.totalTimeH)}'
                     '${_windLabel(mission)}',
@@ -295,12 +295,15 @@ class CruiseAndFuelSection extends ConsumerWidget {
                   size: 12,
                 ),
               ),
-              if (mission.flCappedForDistance)
+              if (mission.flCappedForDistance || mission.lowSupersonic)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    mission.selectedCruiseFl >= ConcordeLogic.supersonicMinFl &&
-                            !mission.supersonic
+                    mission.lowSupersonic
+                        ? 'Sector too short for Mach 2 -- planned low supersonic at M${mission.cruiseMach.toStringAsFixed(2)} (speed limit at FL${mission.targetCruiseFl}).'
+                        : mission.selectedCruiseFl >=
+                                  ConcordeLogic.supersonicMinFl &&
+                              !mission.supersonic
                         ? 'Sector too short for supersonic cruise -- planned subsonic (M0.95) at FL${mission.targetCruiseFl}.'
                         : 'Sector too short to reach FL${mission.selectedCruiseFl} -- planned at FL${mission.targetCruiseFl}.',
                     style: uiText(context, color: colors.accent, size: 12),

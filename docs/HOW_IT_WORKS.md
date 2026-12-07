@@ -103,6 +103,7 @@ Trip fuel is the sum of phase burns. The Mach 2 phases are calibrated against fl
 | Transonic acceleration + climb to cruise level | 16 min, 245 NM, M0.95 at ~FL240 to Mach 2 level at the selected FL | 34,000 kg/h |
 | Mach 2 cruise | Flown at the selected level. True airspeed ~1,170 kt | 21,000 kg/h at FL500, tapering linearly to 15,900 kg/h at FL600 |
 | Subsonic cruise (below FL410) | M0.95 | 15,000 kg/h |
+| Low supersonic cruise (short sectors, setting on by default) | Below FL410, at the fastest Mach the speed limit allows at that level (VMO 400 kt to FL320, rising to 530 kt at FL430, converted to Mach; MMO 2.04). Used from about FL345 up, where that is at least M1.2 | Burn = 77,700 x pressure ratio x Mach^2 kg/h (about 38 kg/nm along the speed limit), fitted to two logged short sectors |
 | Descent and approach | Distance = altitude / 300 + 30 NM. Ground speed 480 kt above FL410, 330 kt below | 8,500 kg/h |
 
 Other fuel figures:

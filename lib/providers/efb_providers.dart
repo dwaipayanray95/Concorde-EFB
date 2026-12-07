@@ -428,6 +428,7 @@ class CruiseFLNotifier extends Notifier<double> {
         distanceNm,
         direction: dir,
         simbriefFl: sourceFl,
+        lowSupersonic: ref.read(shortSectorSupersonicProvider),
       ),
       dir,
     );
@@ -551,6 +552,42 @@ final alternateStatusProvider = Provider<AlternateStatus>((ref) {
   );
 });
 
+/// Owner setting (Settings dialog, on by default, persisted): sectors too
+/// short for Mach 2 are planned low supersonic -- as fast as the speed
+/// limit allows at the planned level below FL410 -- instead of at M0.95.
+class ShortSectorSupersonicNotifier extends Notifier<bool> {
+  static const prefKey = 'short_sector_supersonic';
+
+  @override
+  bool build() {
+    _load();
+    return true;
+  }
+
+  Future<void> _load() async {
+    // Best effort: pure-Dart tests (and early startup) have no prefs
+    // binding; the default stands.
+    try {
+      final saved = (await SharedPreferences.getInstance()).getBool(prefKey);
+      if (saved != null && saved != state) state = saved;
+    } catch (_) {}
+  }
+
+  /// Toggles the setting and re-plans the cruise FL for the current
+  /// sector (low supersonic is flown as high as fits below FL410).
+  Future<void> setEnabled(bool on) async {
+    state = on;
+    final nm = ref.read(plannedDistanceProvider);
+    if (nm > 0) ref.read(cruiseFLProvider.notifier).autoPlan(nm);
+    await (await SharedPreferences.getInstance()).setBool(prefKey, on);
+  }
+}
+
+final shortSectorSupersonicProvider =
+    NotifierProvider<ShortSectorSupersonicNotifier, bool>(
+      ShortSectorSupersonicNotifier.new,
+    );
+
 /// Forecast headwind per flight phase from the imported route's winds
 /// (SimBrief navlog), or calm when the plan has none (files, manual entry)
 /// or belongs to another airport pair. Phase boundaries come from the
@@ -562,6 +599,7 @@ final routeWindsProvider = Provider<PhaseWinds>((ref) {
   final still = ConcordeLogic.buildCruiseMissionProfile(
     ref.watch(plannedDistanceProvider),
     ref.watch(cruiseFLProvider),
+    lowSupersonic: ref.watch(shortSectorSupersonicProvider),
   );
   return RouteWind.phaseWinds(route.legs, still) ?? PhaseWinds.calm;
 });
@@ -576,6 +614,7 @@ final missionProfileProvider = Provider<CruiseMissionProfile>((ref) {
   final paxKg = ref.watch(paxWeightProvider);
   final extraKg = ref.watch(extraFuelProvider);
   final winds = ref.watch(routeWindsProvider);
+  final lowSs = ref.watch(shortSectorSupersonicProvider);
   // Trip fuel depends on takeoff weight (Mach 2 weight term) and takeoff
   // weight on trip fuel: start at the reference weights, then refine
   // with the resulting TOW (3 passes converge to well under 100 kg).
@@ -583,6 +622,7 @@ final missionProfileProvider = Provider<CruiseMissionProfile>((ref) {
     distance,
     cruiseFL,
     winds: winds,
+    lowSupersonic: lowSs,
   );
   for (var i = 0; i < 3; i++) {
     final block = ConcordeLogic.blockFuelKg(
@@ -605,6 +645,7 @@ final missionProfileProvider = Provider<CruiseMissionProfile>((ref) {
       cruiseFL,
       towKg: tow,
       winds: winds,
+      lowSupersonic: lowSs,
     );
   }
   return p;

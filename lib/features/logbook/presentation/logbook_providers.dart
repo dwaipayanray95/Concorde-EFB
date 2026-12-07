@@ -189,6 +189,8 @@ class FlightTrackerNotifier extends Notifier<FlightLog?> {
       'selectedFl': m.selectedCruiseFl,
       'targetFl': m.targetCruiseFl,
       'supersonic': m.supersonic,
+      'lowSupersonic': m.lowSupersonic,
+      'cruiseMach': double.parse(m.cruiseMach.toStringAsFixed(2)),
       'climbKg': r(m.climbKg),
       'climbH': h(m.climb.timeH),
       'climbNm': r(m.climb.distNm),
@@ -221,6 +223,7 @@ class FlightTrackerNotifier extends Notifier<FlightLog?> {
           ref.read(plannedDistanceProvider),
           ref.read(cruiseFLProvider),
           towKg: w.tow,
+          lowSupersonic: m.lowSupersonic,
         );
         return {
           'tripKgNoWind': r(still.tripKg),

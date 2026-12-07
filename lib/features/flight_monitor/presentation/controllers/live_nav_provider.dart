@@ -77,12 +77,17 @@ final liveNavProvider = Provider<LiveNav?>((ref) {
   // until the aircraft is actually cruising.
   final cruising =
       phase == FlightBurnPhase.cruise || phase == FlightBurnPhase.descent;
+  // Planned cruise flow from the mission profile (Mach 2, low supersonic
+  // or M0.95, weight included).
+  final mission = ref.watch(missionProfileProvider);
   final predictionFlow = cruising
       ? flow
-      : ConcordeLogic.phaseFuelFlowKgH(
-          FlightBurnPhase.cruise,
-          ref.watch(cruiseFLProvider),
-        );
+      : (mission.cruise.timeH > 0
+            ? mission.cruiseKg / mission.cruise.timeH
+            : ConcordeLogic.phaseFuelFlowKgH(
+                FlightBurnPhase.cruise,
+                ref.watch(cruiseFLProvider),
+              ));
   final fob = ConcordeFuelSchematic.totalFuelKg(
     ConcordeFuelSchematic.computeTankFills(t),
   );

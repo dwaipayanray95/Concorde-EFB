@@ -58,6 +58,11 @@ class CruiseMissionProfile {
   /// the planned distance and the profile was flown lower/subsonic.
   final bool flCappedForDistance;
 
+  /// Short sector cruised low supersonic (at the speed limit for its
+  /// level) instead of M0.95, and the cruise Mach the profile flies.
+  final bool lowSupersonic;
+  final double cruiseMach;
+
   /// Forecast headwind per phase the profile was built with ([PhaseWinds
   /// .calm] = still air), and its time-weighted average over the flight.
   final PhaseWinds winds;
@@ -91,6 +96,8 @@ class CruiseMissionProfile {
     required this.supersonic,
     required this.flCappedForDistance,
     this.winds = PhaseWinds.calm,
+    this.lowSupersonic = false,
+    this.cruiseMach = 0,
   });
 }
 

@@ -442,6 +442,66 @@ class EfbNavRail extends ConsumerWidget {
                 );
               },
             ),
+            const SizedBox(height: 8),
+            // Planning: short sectors flown low supersonic (default on).
+            Consumer(
+              builder: (context, ref, _) {
+                final on = ref.watch(shortSectorSupersonicProvider);
+                return Container(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                  decoration: BoxDecoration(
+                    color: colors.inputBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: colors.dividerStrong.withValues(alpha: 0.5),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.speed,
+                        size: 16,
+                        color: on ? colors.accent : colors.textDim,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Supersonic on short sectors',
+                              style: uiText(
+                                context,
+                                size: 13,
+                                color: colors.textPrimary,
+                                weight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Too short for Mach 2: plan the fastest Mach '
+                              'the speed limit allows below FL410, not M0.95',
+                              style: uiText(
+                                context,
+                                size: 11,
+                                color: colors.textDim,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: on,
+                        activeThumbColor: colors.accent,
+                        onChanged: ref
+                            .read(shortSectorSupersonicProvider.notifier)
+                            .setEnabled,
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
             const SizedBox(height: 14),
             Divider(height: 1, color: colors.dividerStrong.withValues(alpha: 0.6)),
             const SizedBox(height: 14),
