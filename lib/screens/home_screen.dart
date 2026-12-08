@@ -276,7 +276,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WindowListener {
               Widget withScrollingStatusBar(Widget tab) => isShort
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [statusBar, const SizedBox(height: 10), tab],
+                      children: [statusBar, const SizedBox(height: 6), tab],
                     )
                   : tab;
 
@@ -293,8 +293,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WindowListener {
                       if (!isShort)
                         Padding(
                           padding: isCompact
-                              ? const EdgeInsets.fromLTRB(12, 10, 12, 8)
-                              : const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                              ? const EdgeInsets.fromLTRB(12, 10, 12, 4)
+                              : const EdgeInsets.fromLTRB(20, 12, 20, 6),
                           child: statusBar,
                         ),
                       if (isShort) const SizedBox(height: 8),
@@ -311,7 +311,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WindowListener {
                                   physics: const BouncingScrollPhysics(),
                                   padding: EdgeInsets.fromLTRB(
                                     isCompact ? 12 : 20,
-                                    4,
+                                    2,
                                     isCompact ? 12 : 20,
                                     24,
                                   ),
@@ -325,7 +325,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WindowListener {
                                 key: const ValueKey('padding-tab-1'),
                                 padding: EdgeInsets.fromLTRB(
                                   isCompact ? 12 : 20,
-                                  4,
+                                  2,
                                   isCompact ? 12 : 20,
                                   24,
                                 ),
@@ -336,7 +336,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WindowListener {
                                 key: const ValueKey('padding-tab-3'),
                                 padding: EdgeInsets.fromLTRB(
                                   isCompact ? 12 : 20,
-                                  4,
+                                  2,
                                   isCompact ? 12 : 20,
                                   24,
                                 ),
@@ -351,7 +351,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WindowListener {
                                   physics: const BouncingScrollPhysics(),
                                   padding: EdgeInsets.fromLTRB(
                                     isCompact ? 12 : 20,
-                                    4,
+                                    2,
                                     isCompact ? 12 : 20,
                                     24,
                                   ),
