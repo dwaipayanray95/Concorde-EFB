@@ -190,15 +190,6 @@ class _LegCard extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
             child: Row(
               children: [
-                Container(
-                  width: 3.5,
-                  height: 14,
-                  margin: const EdgeInsets.only(right: 8),
-                  decoration: BoxDecoration(
-                    color: isFeasible ? colors.accent : colors.error,
-                    borderRadius: BorderRadius.circular(1.5),
-                  ),
-                ),
                 Icon(
                   legIcon,
                   size: 14,
