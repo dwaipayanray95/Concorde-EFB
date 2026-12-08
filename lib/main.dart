@@ -61,7 +61,7 @@ void main() async {
       center: true,
       backgroundColor: windowBg,
       skipTaskbar: false,
-      titleBarStyle: TitleBarStyle.normal,
+      titleBarStyle: TitleBarStyle.hidden,
       title: 'Concorde EFB',
     );
 

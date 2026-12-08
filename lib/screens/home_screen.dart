@@ -268,36 +268,47 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WindowListener {
               // status bar scrolls away with the content (and is dropped on
               // the checklist tab, which needs its fixed height).
               final isShort = constraints.maxHeight < 560;
+              final isDesktop =
+                  !kIsWeb &&
+                  (defaultTargetPlatform == TargetPlatform.windows ||
+                      defaultTargetPlatform == TargetPlatform.macOS ||
+                      defaultTargetPlatform == TargetPlatform.linux);
 
               final statusBar = CockpitStatusBar(
                 hasUpdate: _hasUpdate,
                 latestVersion: _latestVersion,
+                asTitleBar: isDesktop,
               );
-              Widget withScrollingStatusBar(Widget tab) => isShort
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [statusBar, const SizedBox(height: 6), tab],
-                    )
-                  : tab;
+              Widget withScrollingStatusBar(Widget tab) =>
+                  !isDesktop && isShort
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            statusBar,
+                            const SizedBox(height: 6),
+                            tab,
+                          ],
+                        )
+                      : tab;
 
               Widget buildMainContent({required bool safeLeft}) {
                 return SafeArea(
                   left: safeLeft,
                   right: true,
-                  top: true,
+                  top: !isDesktop,
                   bottom: true,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Cockpit Top Status Bar
-                      if (!isShort)
+                      // Cockpit Top Status Bar (mobile/web only; desktop mounts it as the window titlebar)
+                      if (!isDesktop && !isShort)
                         Padding(
                           padding: isCompact
                               ? const EdgeInsets.fromLTRB(12, 10, 12, 4)
                               : const EdgeInsets.fromLTRB(20, 12, 20, 6),
                           child: statusBar,
                         ),
-                      if (isShort) const SizedBox(height: 8),
+                      if (!isDesktop && isShort) const SizedBox(height: 8),
 
                       // Tab View Content
                       Expanded(
@@ -311,7 +322,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WindowListener {
                                   physics: const BouncingScrollPhysics(),
                                   padding: EdgeInsets.fromLTRB(
                                     isCompact ? 12 : 20,
-                                    2,
+                                    isDesktop ? 8 : 2,
                                     isCompact ? 12 : 20,
                                     24,
                                   ),
@@ -369,6 +380,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WindowListener {
               if (isCompact) {
                 return Column(
                   children: [
+                    if (isDesktop) statusBar,
                     Expanded(child: buildMainContent(safeLeft: true)),
                     // Compact Bottom Navigation for mobile screens
                     Container(
@@ -454,7 +466,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WindowListener {
                 );
               }
 
-              return Row(
+              final desktopRow = Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // 1. Authentic left navigation rail for tablet/desktop
@@ -469,6 +481,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WindowListener {
                   Expanded(child: buildMainContent(safeLeft: false)),
                 ],
               );
+
+              return isDesktop
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [statusBar, Expanded(child: desktopRow)],
+                    )
+                  : desktopRow;
             },
           ),
         );

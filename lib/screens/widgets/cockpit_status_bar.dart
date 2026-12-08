@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:window_manager/window_manager.dart';
 import '../../core/app_colors.dart';
 import '../../core/ui_text.dart';
 import '../../core/app_links.dart';
@@ -12,11 +14,13 @@ import '../../providers/efb_providers.dart';
 class CockpitStatusBar extends ConsumerStatefulWidget {
   final bool hasUpdate;
   final String? latestVersion;
+  final bool asTitleBar;
 
   const CockpitStatusBar({
     super.key,
     required this.hasUpdate,
     this.latestVersion,
+    this.asTitleBar = false,
   });
 
   @override
@@ -70,11 +74,8 @@ class _CockpitStatusBarState extends ConsumerState<CockpitStatusBar> {
         (callSign.isNotEmpty && callSign != '--') ||
         (registration.isNotEmpty && registration != '--');
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.hasUpdate && widget.latestVersion != null)
-          Container(
+    final updateBanner = widget.hasUpdate && widget.latestVersion != null
+        ? Container(
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
@@ -127,213 +128,283 @@ class _CockpitStatusBarState extends ConsumerState<CockpitStatusBar> {
                 ),
               ],
             ),
-          ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: colors.dividerStrong.withValues(alpha: 0.7),
-              width: 1.2,
+          )
+        : null;
+
+    final barContent = Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.asTitleBar ? 12 : 10,
+        vertical: widget.asTitleBar ? 6 : 8,
+      ),
+      decoration: widget.asTitleBar
+          ? BoxDecoration(
+              color: colors.surface,
+              border: Border(
+                bottom: BorderSide(
+                  color: colors.dividerStrong.withValues(alpha: 0.7),
+                  width: 1.0,
+                ),
+              ),
+            )
+          : BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: colors.dividerStrong.withValues(alpha: 0.7),
+                width: 1.2,
+              ),
             ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Flight Deck Identity: Call Sign, Reg, Pax (solid amber
-                      // once a flight is loaded, quiet "--" before).
-                      ...[
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _buildHeaderPill(
-                              context,
-                              label: 'C/S',
-                              valueOnlyWhenPopulated: true,
-                              value: callSign,
-                              isPopulated:
-                                  callSign.isNotEmpty && callSign != '--',
-                            ),
-                            const SizedBox(width: 5),
-                            _buildHeaderPill(
-                              context,
-                              label: 'REG',
-                              valueOnlyWhenPopulated: true,
-                              value: registration,
-                              isPopulated:
-                                  registration.isNotEmpty &&
-                                  registration != '--',
-                            ),
-                            const SizedBox(width: 5),
-                            _buildHeaderPill(
-                              context,
-                              label: 'PAX',
-                              value: isFlightLoaded ? '$paxCount' : '--',
-                              isPopulated: isFlightLoaded,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          width: 1,
-                          height: 18,
-                          color: colors.dividerStrong.withValues(alpha: 0.5),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-
-                      // Route pill
-                      Semantics(
-                        label: hasRoute
-                            ? 'Active route: $depIcao to $arrIcao, ${plannedDistance.round()} nautical miles'
-                            : 'No active route set',
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.resultsBg,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: colors.dividerStrong.withValues(
-                                alpha: 0.5,
-                              ),
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (hasRoute) ...[
-                                Text(
-                                  depIcao,
-                                  style: uiText(
-                                    context,
-                                    size: 12,
-                                    weight: FontWeight.w900,
-                                    color: colors.departure,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Icon(
-                                  Icons.arrow_forward,
-                                  size: 12,
-                                  color: colors.textDim,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  arrIcao,
-                                  style: uiText(
-                                    context,
-                                    size: 12,
-                                    weight: FontWeight.w900,
-                                    color: colors.arrival,
-                                  ),
-                                ),
-                                if (plannedDistance > 0) ...[
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    '• ${plannedDistance.round()} NM',
-                                    style: uiText(
-                                      context,
-                                      size: 11,
-                                      weight: FontWeight.w600,
-                                      color: colors.textDim,
-                                    ),
-                                  ),
-                                ],
-                              ] else ...[
-                                Text(
-                                  'NO ACTIVE ROUTE',
-                                  style: uiText(
-                                    context,
-                                    size: 11,
-                                    weight: FontWeight.w700,
-                                    color: colors.textDim,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        width: 1,
-                        height: 18,
-                        color: colors.dividerStrong.withValues(alpha: 0.5),
-                      ),
-                      const SizedBox(width: 8),
-
-                      // Planned flight times (from the fuel/mission profile).
-                      for (final (i, t) in [
-                        ('ETE', mission.totalTimeH),
-                        ('CLB', mission.climb.timeH + mission.accel.timeH),
-                        ('CRZ', mission.cruise.timeH),
-                        ('DES', mission.descent.timeH),
-                      ].indexed) ...[
-                        if (i > 0) const SizedBox(width: 5),
+      child: Row(
+        children: [
+          if (widget.asTitleBar &&
+              defaultTargetPlatform == TargetPlatform.macOS)
+            const SizedBox(width: 70),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Flight Deck Identity: Call Sign, Reg, Pax (solid amber
+                  // once a flight is loaded, quiet "--" before).
+                  ...[
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                         _buildHeaderPill(
                           context,
-                          label: t.$1,
-                          value: hasRoute ? _hhmm(t.$2) : '--',
-                          isPopulated: false,
+                          label: 'C/S',
+                          valueOnlyWhenPopulated: true,
+                          value: callSign,
+                          isPopulated:
+                              callSign.isNotEmpty && callSign != '--',
+                        ),
+                        const SizedBox(width: 5),
+                        _buildHeaderPill(
+                          context,
+                          label: 'REG',
+                          valueOnlyWhenPopulated: true,
+                          value: registration,
+                          isPopulated:
+                              registration.isNotEmpty && registration != '--',
+                        ),
+                        const SizedBox(width: 5),
+                        _buildHeaderPill(
+                          context,
+                          label: 'PAX',
+                          value: isFlightLoaded ? '$paxCount' : '--',
+                          isPopulated: isFlightLoaded,
                         ),
                       ],
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-
-              // Live Zulu / UTC Clock (always right-aligned)
-              Semantics(
-                label:
-                    'Universal Coordinated Time Zulu: ${_formatZulu(_nowUtc)}',
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.resultsBg,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: colors.dividerStrong.withValues(alpha: 0.6),
-                      width: 1,
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.schedule, size: 14, color: colors.accent),
-                      const SizedBox(width: 6),
-                      Text(
-                        _formatZulu(_nowUtc),
-                        style: uiText(
-                          context,
-                          size: 12,
-                          weight: FontWeight.w900,
-                          color: colors.textPrimary,
-                          letterSpacing: 1.0,
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 1,
+                      height: 18,
+                      color: colors.dividerStrong.withValues(alpha: 0.5),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+
+                  // Route pill
+                  Semantics(
+                    label: hasRoute
+                        ? 'Active route: $depIcao to $arrIcao, ${plannedDistance.round()} nautical miles'
+                        : 'No active route set',
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.resultsBg,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: colors.dividerStrong.withValues(alpha: 0.5),
+                          width: 1,
                         ),
                       ),
-                    ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (hasRoute) ...[
+                            Text(
+                              depIcao,
+                              style: uiText(
+                                context,
+                                size: 12,
+                                weight: FontWeight.w900,
+                                color: colors.departure,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(
+                              Icons.arrow_forward,
+                              size: 12,
+                              color: colors.textDim,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              arrIcao,
+                              style: uiText(
+                                context,
+                                size: 12,
+                                weight: FontWeight.w900,
+                                color: colors.arrival,
+                              ),
+                            ),
+                            if (plannedDistance > 0) ...[
+                              const SizedBox(width: 5),
+                              Text(
+                                '• ${plannedDistance.round()} NM',
+                                style: uiText(
+                                  context,
+                                  size: 11,
+                                  weight: FontWeight.w600,
+                                  color: colors.textDim,
+                                ),
+                              ),
+                            ],
+                          ] else ...[
+                            Text(
+                              'NO ACTIVE ROUTE',
+                              style: uiText(
+                                context,
+                                size: 11,
+                                weight: FontWeight.w700,
+                                color: colors.textDim,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 1,
+                    height: 18,
+                    color: colors.dividerStrong.withValues(alpha: 0.5),
+                  ),
+                  const SizedBox(width: 8),
+
+                  // Planned flight times (from the fuel/mission profile).
+                  for (final (i, t) in [
+                    ('ETE', mission.totalTimeH),
+                    ('CLB', mission.climb.timeH + mission.accel.timeH),
+                    ('CRZ', mission.cruise.timeH),
+                    ('DES', mission.descent.timeH),
+                  ].indexed) ...[
+                    if (i > 0) const SizedBox(width: 5),
+                    _buildHeaderPill(
+                      context,
+                      label: t.$1,
+                      value: hasRoute ? _hhmm(t.$2) : '--',
+                      isPopulated: false,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+
+          // Live Zulu / UTC Clock (always right-aligned)
+          Semantics(
+            label: 'Universal Coordinated Time Zulu: ${_formatZulu(_nowUtc)}',
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: colors.resultsBg,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: colors.dividerStrong.withValues(alpha: 0.6),
+                  width: 1,
                 ),
               ),
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.schedule, size: 14, color: colors.accent),
+                  const SizedBox(width: 6),
+                  Text(
+                    _formatZulu(_nowUtc),
+                    style: uiText(
+                      context,
+                      size: 12,
+                      weight: FontWeight.w900,
+                      color: colors.textPrimary,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
+          if (widget.asTitleBar &&
+              defaultTargetPlatform != TargetPlatform.macOS) ...[
+            const SizedBox(width: 10),
+            Container(
+              width: 1,
+              height: 18,
+              color: colors.dividerStrong.withValues(alpha: 0.5),
+            ),
+            const SizedBox(width: 4),
+            _WindowCaptionButton(
+              icon: Icons.remove,
+              tooltip: 'Minimize',
+              onTap: () => windowManager.minimize(),
+            ),
+            _WindowCaptionButton(
+              icon: Icons.crop_square_rounded,
+              tooltip: 'Maximize / Restore',
+              onTap: () async {
+                if (await windowManager.isMaximized()) {
+                  await windowManager.unmaximize();
+                } else {
+                  await windowManager.maximize();
+                }
+              },
+            ),
+            _WindowCaptionButton(
+              icon: Icons.close,
+              tooltip: 'Close',
+              isClose: true,
+              onTap: () => windowManager.close(),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    final wrappedBar = widget.asTitleBar
+        ? DragToMoveArea(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onDoubleTap: () async {
+                if (await windowManager.isMaximized()) {
+                  await windowManager.unmaximize();
+                } else {
+                  await windowManager.maximize();
+                }
+              },
+              child: barContent,
+            ),
+          )
+        : barContent;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!widget.asTitleBar && updateBanner != null) updateBanner,
+        wrappedBar,
+        if (widget.asTitleBar && updateBanner != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            child: updateBanner,
+          ),
       ],
     );
   }
@@ -405,6 +476,59 @@ class _CockpitStatusBarState extends ConsumerState<CockpitStatusBar> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WindowCaptionButton extends StatefulWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool isClose;
+
+  const _WindowCaptionButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.isClose = false,
+  });
+
+  @override
+  State<_WindowCaptionButton> createState() => _WindowCaptionButtonState();
+}
+
+class _WindowCaptionButtonState extends State<_WindowCaptionButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Container(
+            width: 30,
+            height: 26,
+            decoration: BoxDecoration(
+              color: _hovered
+                  ? (widget.isClose ? colors.error : colors.resultsBg)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Icon(
+              widget.icon,
+              size: 15,
+              color: _hovered && widget.isClose
+                  ? Colors.white
+                  : colors.textSecondary,
+            ),
+          ),
         ),
       ),
     );
