@@ -54,15 +54,8 @@ class CruiseAndFuelSection extends ConsumerWidget {
       ),
     );
 
-    return EfbCard(
-      title: 'CRUISE & FUEL MANAGEMENT',
-      icon: Icons.local_gas_station_outlined,
-      showHeader: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
               final inputs = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -285,51 +278,44 @@ class CruiseAndFuelSection extends ConsumerWidget {
                 ],
               );
 
+              final leftCard = EfbCard(
+                title: 'CRUISE & FUEL MANAGEMENT',
+                icon: Icons.local_gas_station_outlined,
+                showHeader: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    inputs,
+                    const SizedBox(height: 10),
+                    notes,
+                  ],
+                ),
+              );
+
               // Phones / narrow windows: the fuel release strip goes under
-              // the inputs instead of being squeezed beside them.
+              // the inputs card instead of being squeezed beside it.
               if (constraints.maxWidth < 900) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    inputs,
-                    const SizedBox(height: 16),
+                    leftCard,
+                    const SizedBox(height: 10),
                     strip,
-                    const SizedBox(height: 12),
-                    notes,
                   ],
                 );
               }
               return IntrinsicHeight(
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      flex: 3,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          inputs,
-                          const SizedBox(height: 10),
-                          notes,
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 24),
-                    VerticalDivider(
-                      color: colors.divider,
-                      thickness: 1,
-                      width: 1,
-                    ),
-                    const SizedBox(width: 24),
+                    Expanded(flex: 3, child: leftCard),
+                    const SizedBox(width: 12),
                     Expanded(flex: 2, child: strip),
                   ],
                 ),
               );
             },
-          ),
-        ],
-      ),
-    );
+          );
   }
 }
 
