@@ -17,6 +17,10 @@ class EfbTextField extends StatefulWidget {
   /// space (e.g. an optional, rarely-filled field).
   final bool showLabel;
 
+  /// Optional unit badge rendered inside the right edge of the field
+  /// (e.g. 'NM', 'FL', 'KG', '%').
+  final String? unitTag;
+
   const EfbTextField({
     super.key,
     required this.label,
@@ -27,6 +31,7 @@ class EfbTextField extends StatefulWidget {
     this.placeholder,
     this.readOnly = false,
     this.showLabel = true,
+    this.unitTag,
   });
 
   @override
@@ -142,11 +147,32 @@ class _EfbTextFieldState extends State<EfbTextField> {
                 borderRadius: BorderRadius.circular(9),
                 borderSide: BorderSide(color: colors.accent, width: 1.5),
               ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 12,
+              contentPadding: EdgeInsets.fromLTRB(
+                14,
+                11,
+                widget.unitTag != null ? 8 : 14,
+                11,
               ),
               isDense: true,
+              suffixIcon: widget.unitTag == null
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.only(right: 11),
+                      child: Text(
+                        widget.unitTag!,
+                        style: uiText(
+                          context,
+                          size: 10,
+                          weight: FontWeight.w700,
+                          color: colors.textDim,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    ),
+              suffixIconConstraints: const BoxConstraints(
+                minWidth: 0,
+                minHeight: 0,
+              ),
             ),
           ),
         ),

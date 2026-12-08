@@ -35,20 +35,54 @@ class CruiseAndFuelSection extends ConsumerWidget {
     // acceleration up to ~M1.7 (roughly 2/3 of the accel phase).
     final reheatMin = 1.5 + mission.accel.timeH * 60 * 2 / 3;
 
+    final reheatOk = reheatMin <= ConcordeConstants.fuel.reheatMinutesCap;
+    final reheatBadgeColor = reheatOk ? colors.success : colors.error;
+
     final resetFuelButton = Tooltip(
       message:
           'Reset taxi, contingency, final reserve and extra fuel to defaults',
       child: TextButton.icon(
         onPressed: () => resetFuelInputs(ref),
-        icon: Icon(Icons.restart_alt, size: 16, color: colors.accent),
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        icon: Icon(Icons.restart_alt, size: 14, color: colors.accent),
         label: Text(
           'RESET FUEL',
           style: uiText(
             context,
             color: colors.accent,
-            size: 11,
+            size: 10,
             weight: FontWeight.bold,
-            letterSpacing: 0.5,
+            letterSpacing: 0.7,
+          ),
+        ),
+      ),
+    );
+
+    final reheatBadge = Tooltip(
+      message:
+          'Reheat safety: ~${reheatMin.round()} min planned reheat (takeoff + transonic), '
+          '${ConcordeConstants.fuel.reheatMinutesCap} min cap.',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: reheatBadgeColor.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(
+            color: reheatBadgeColor.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Text(
+          'REHEAT ~${reheatMin.round()} / ${ConcordeConstants.fuel.reheatMinutesCap} MIN',
+          style: uiText(
+            context,
+            color: reheatBadgeColor,
+            size: 10,
+            weight: FontWeight.w700,
+            letterSpacing: 0.6,
           ),
         ),
       ),
@@ -60,11 +94,40 @@ class CruiseAndFuelSection extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: colors.accent,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Text(
+                        'DISPATCH PARAMETERS',
+                        style: uiText(
+                          context,
+                          color: colors.textDim,
+                          size: 10,
+                          weight: FontWeight.w700,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                      const Spacer(),
+                      reheatBadge,
+                      const SizedBox(width: 6),
+                      resetFuelButton,
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: EfbTextField(
-                          label: 'PLANNED DISTANCE (NM)',
+                          label: 'PLANNED DIST',
+                          unitTag: 'NM',
                           initialValue: ref
                               .watch(plannedDistanceProvider)
                               .round()
@@ -79,14 +142,15 @@ class CruiseAndFuelSection extends ConsumerWidget {
                           keyboardType: TextInputType.number,
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: _CruiseFlField(direction: direction),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: EfbTextField(
-                          label: 'ALTERNATE ICAO (ALT)',
+                          label: 'ALTERNATE',
+                          unitTag: 'ICAO',
                           initialValue: ref.watch(alternateIcaoProvider),
                           onChanged: (v) =>
                               ref.read(alternateIcaoProvider.notifier).set(v),
@@ -95,12 +159,13 @@ class CruiseAndFuelSection extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
                         child: EfbTextField(
-                          label: 'TAXI FUEL (KG)',
+                          label: 'TAXI',
+                          unitTag: 'KG',
                           initialValue: ref
                               .watch(taxiFuelProvider)
                               .round()
@@ -111,10 +176,11 @@ class CruiseAndFuelSection extends ConsumerWidget {
                           keyboardType: TextInputType.number,
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: EfbTextField(
-                          label: 'CONTINGENCY (%)',
+                          label: 'CONTINGENCY',
+                          unitTag: '%',
                           initialValue: ref
                               .watch(contingencyPctProvider)
                               .round()
@@ -125,10 +191,11 @@ class CruiseAndFuelSection extends ConsumerWidget {
                           keyboardType: TextInputType.number,
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: EfbTextField(
-                          label: 'FINAL RESERVE (KG)',
+                          label: 'FINAL RES',
+                          unitTag: 'KG',
                           initialValue: ref
                               .watch(finalReserveFuelProvider)
                               .round()
@@ -139,10 +206,11 @@ class CruiseAndFuelSection extends ConsumerWidget {
                           keyboardType: TextInputType.number,
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: EfbTextField(
-                          label: 'EXTRA FUEL (KG)',
+                          label: 'EXTRA',
+                          unitTag: 'KG',
                           initialValue: ref
                               .watch(extraFuelProvider)
                               .round()
@@ -155,38 +223,37 @@ class CruiseAndFuelSection extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(child: Divider(color: colors.divider, thickness: 1)),
-                      const SizedBox(width: 8),
-                      resetFuelButton,
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  _StatGroup(
+                  const SizedBox(height: 14),
+                  _StatTilesRow(
                     stats: [
                       _StatEntry(
                         label: 'COMPUTED TOW',
-                        value: '${numFormat.format(weights.tow.round())} kg',
+                        unit: 'KG',
+                        value: numFormat.format(weights.tow.round()),
+                        valueColor: colors.accent,
                         subtext:
                             'LW ${numFormat.format(weights.lw.round())} · ZFW ${numFormat.format(weights.zfw.round())}',
                       ),
                       // How long the fuel on board lasts: the flight (ETE)
                       // plus the reserves at holding burn.
                       _StatEntry(
-                        label: 'FUEL ENDURANCE',
+                        label: 'ENDURANCE',
+                        unit: 'HR',
                         value: _formatHoursMinutes(endurance.enduranceH),
                         valueColor: endurance.sufficient ? null : colors.error,
+                        subtext: 'Block burn window',
                       ),
                       _StatEntry(
-                        label: 'PASSENGERS',
-                        value: '${ref.watch(paxCountProvider)} pax',
+                        label: 'PAYLOAD',
+                        unit: 'PAX',
+                        value: '${ref.watch(paxCountProvider)}',
                         subtext:
-                            '${numFormat.format(weights.pax.round())} kg @ 84 kg each',
+                            '${numFormat.format(weights.pax.round())} kg @ 84 kg',
                       ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  _MissionPhaseBurnStrip(mission: mission),
                 ],
               );
               final strip = _FuelBreakdownPanel(
@@ -215,68 +282,40 @@ class CruiseAndFuelSection extends ConsumerWidget {
                     : (endurance.sufficient ? 'FUEL OK' : 'FUEL SHORT'),
                 fuelOk: !isOverCapacity && endurance.sufficient,
               );
-              final notes = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Reheat safety: ~${reheatMin.round()} min planned reheat (takeoff + transonic), '
-                    '${ConcordeConstants.fuel.reheatMinutesCap} min cap.',
-                    style: uiText(
-                      context,
-                      color: reheatMin <= ConcordeConstants.fuel.reheatMinutesCap
-                          ? colors.textDim
-                          : colors.error,
-                      size: 12,
-                    ),
+              final alertMessages = <Widget>[
+                if (mission.flCappedForDistance || mission.lowSupersonic)
+                  _DispatchAlertStrip(
+                    message: mission.lowSupersonic
+                        ? 'Sector too short for Mach 2 -- planned low supersonic at M${mission.cruiseMach.toStringAsFixed(2)} (speed limit at FL${mission.targetCruiseFl}).'
+                        : mission.selectedCruiseFl >=
+                                  ConcordeLogic.supersonicMinFl &&
+                              !mission.supersonic
+                        ? 'Sector too short for supersonic cruise -- planned subsonic (M0.95) at FL${mission.targetCruiseFl}.'
+                        : 'Sector too short to reach FL${mission.selectedCruiseFl} -- planned at FL${mission.targetCruiseFl}.',
+                    color: colors.accent,
                   ),
-                  if (mission.flCappedForDistance || mission.lowSupersonic)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        mission.lowSupersonic
-                            ? 'Sector too short for Mach 2 -- planned low supersonic at M${mission.cruiseMach.toStringAsFixed(2)} (speed limit at FL${mission.targetCruiseFl}).'
-                            : mission.selectedCruiseFl >=
-                                      ConcordeLogic.supersonicMinFl &&
-                                  !mission.supersonic
-                            ? 'Sector too short for supersonic cruise -- planned subsonic (M0.95) at FL${mission.targetCruiseFl}.'
-                            : 'Sector too short to reach FL${mission.selectedCruiseFl} -- planned at FL${mission.targetCruiseFl}.',
-                        style: uiText(context, color: colors.accent, size: 12),
-                      ),
-                    ),
-                  if (_alternateWarning(altStatus, altIcao, altNm)
-                      case final msg?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        msg,
-                        style: uiText(context, color: colors.accent, size: 12),
-                      ),
-                    ),
-                  if (!endurance.sufficient)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
+                if (_alternateWarning(altStatus, altIcao, altNm)
+                    case final msg?)
+                  _DispatchAlertStrip(
+                    message: msg,
+                    color: colors.accent,
+                  ),
+                if (!endurance.sufficient)
+                  _DispatchAlertStrip(
+                    message:
                         'Fuel endurance is less than required ETE + reserves.',
-                        style: uiText(context, color: colors.error, size: 12),
-                      ),
-                    ),
-                  if (isOverCapacity)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
+                    color: colors.error,
+                  ),
+                if (isOverCapacity)
+                  _DispatchAlertStrip(
+                    message:
                         'Warning: this plan needs ${numFormat.format((totalFuel - ConcordeConstants.weights.fuelCapacityKg).round())} kg more fuel than '
                         'the aircraft can carry (capacity ${numFormat.format(ConcordeConstants.weights.fuelCapacityKg)} kg). '
                         'Reduce contingency/alternate/reserve, or plan a technical fuel stop.',
-                        style: uiText(
-                          context,
-                          color: colors.error,
-                          size: 12,
-                          weight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                ],
-              );
+                    color: colors.error,
+                    bold: true,
+                  ),
+              ];
 
               final leftCard = EfbCard(
                 title: 'CRUISE & FUEL MANAGEMENT',
@@ -286,8 +325,10 @@ class CruiseAndFuelSection extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     inputs,
-                    const SizedBox(height: 10),
-                    notes,
+                    for (final alert in alertMessages) ...[
+                      const SizedBox(height: 10),
+                      alert,
+                    ],
                   ],
                 ),
               );
@@ -366,41 +407,33 @@ String _formatHoursMinutes(double hoursDecimal) {
 
 class _StatEntry {
   final String label;
+  final String unit;
   final String value;
   final String? subtext;
   final Color? valueColor;
   const _StatEntry({
     required this.label,
+    required this.unit,
     required this.value,
     this.subtext,
     this.valueColor,
   });
 }
 
-/// COMPUTED TOW / ENDURANCE MARGIN / PASSENGERS sharing one strip with shadow card styling
-class _StatGroup extends StatelessWidget {
+/// Three individual V-Speed-style readout tiles for TOW, Endurance, and Payload.
+class _StatTilesRow extends StatelessWidget {
   final List<_StatEntry> stats;
-  const _StatGroup({required this.stats});
+  const _StatTilesRow({required this.stats});
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    return EfbFlatCard(
-      background: colors.inputBg,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      borderRadius: BorderRadius.circular(12),
+    return IntrinsicHeight(
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < stats.length; i++) ...[
-            if (i > 0)
-              Container(
-                width: 1,
-                height: 34,
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                color: colors.dividerStrong,
-              ),
-            Expanded(child: _StatColumn(entry: stats[i])),
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(child: _StatTile(entry: stats[i])),
           ],
         ],
       ),
@@ -408,56 +441,274 @@ class _StatGroup extends StatelessWidget {
   }
 }
 
-class _StatColumn extends StatelessWidget {
+class _StatTile extends StatelessWidget {
   final _StatEntry entry;
-  const _StatColumn({required this.entry});
+  const _StatTile({required this.entry});
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          entry.label,
-          style: uiText(
-            context,
-            size: 9,
-            weight: FontWeight.bold,
-            color: colors.textDim,
-            letterSpacing: 1,
+    return EfbFlatCard(
+      background: colors.inputBg,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      borderRadius: BorderRadius.circular(8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  entry.label,
+                  style: uiText(
+                    context,
+                    size: 9,
+                    weight: FontWeight.w700,
+                    color: colors.textDim,
+                    letterSpacing: 0.9,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Text(
+                entry.unit,
+                style: uiText(
+                  context,
+                  size: 9,
+                  weight: FontWeight.w700,
+                  color: colors.textDim,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ],
           ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          entry.value,
-          style: uiText(
-            context,
-            size: 16,
-            weight: FontWeight.w900,
-            color: entry.valueColor ?? colors.textPrimary,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        if (entry.subtext != null) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 5),
           Text(
-            entry.subtext!,
+            entry.value,
             style: uiText(
               context,
-              size: 10,
-              color: colors.textDim,
-              weight: FontWeight.w500,
+              size: 16,
+              weight: FontWeight.w900,
+              color: entry.valueColor ?? colors.textPrimary,
             ),
-            maxLines: 2,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
+          if (entry.subtext != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              entry.subtext!,
+              style: uiText(
+                context,
+                size: 10,
+                color: colors.textSecondary,
+                weight: FontWeight.w500,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ],
-      ],
+      ),
+    );
+  }
+}
+
+class _MissionPhaseBurnStrip extends StatelessWidget {
+  final CruiseMissionProfile mission;
+  const _MissionPhaseBurnStrip({required this.mission});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final transonicActive =
+        mission.accelKg > 0 || mission.accel.timeH > 0 || mission.accel.distNm > 0;
+
+    final phases = [
+      (
+        label: 'SUB CLIMB',
+        fuel: '${numFormat.format(mission.climbKg.round())} kg',
+        meta:
+            '${_formatPhaseDuration(mission.climb.timeH)} · ${numFormat.format(mission.climb.distNm.round())} NM',
+      ),
+      (
+        label: 'TRANSONIC',
+        fuel: transonicActive
+            ? '${numFormat.format(mission.accelKg.round())} kg'
+            : '—',
+        meta: transonicActive
+            ? '${_formatPhaseDuration(mission.accel.timeH)} · ${numFormat.format(mission.accel.distNm.round())} NM'
+            : 'Subsonic',
+      ),
+      (
+        label: 'M${mission.cruiseMach.toStringAsFixed(2)} CRZ',
+        fuel: '${numFormat.format(mission.cruiseKg.round())} kg',
+        meta:
+            '${_formatPhaseDuration(mission.cruise.timeH)} · ${numFormat.format(mission.cruise.distNm.round())} NM',
+      ),
+      (
+        label: 'DESCENT',
+        fuel: '${numFormat.format(mission.descentKg.round())} kg',
+        meta:
+            '${_formatPhaseDuration(mission.descent.timeH)} · ${numFormat.format(mission.descent.distNm.round())} NM',
+      ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+      decoration: BoxDecoration(
+        color: colors.inputBg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: colors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'TRIP FUEL PHASE BREAKDOWN (${numFormat.format(mission.tripKg.round())} KG)',
+                  style: uiText(
+                    context,
+                    size: 9,
+                    weight: FontWeight.w700,
+                    color: colors.textDim,
+                    letterSpacing: 0.9,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Text(
+                'FL${mission.targetCruiseFl} · M${mission.cruiseMach.toStringAsFixed(2)}',
+                style: uiText(
+                  context,
+                  size: 9,
+                  weight: FontWeight.w700,
+                  color: colors.textDim,
+                  letterSpacing: 0.7,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < phases.length; i++) ...[
+                  if (i > 0)
+                    Container(
+                      width: 1,
+                      margin: const EdgeInsets.symmetric(horizontal: 10),
+                      color: colors.divider,
+                    ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          phases[i].label,
+                          style: uiText(
+                            context,
+                            size: 9,
+                            weight: FontWeight.w700,
+                            color: colors.accent,
+                            letterSpacing: 0.7,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          phases[i].fuel,
+                          style: uiText(
+                            context,
+                            size: 13,
+                            weight: FontWeight.w800,
+                            color: colors.textPrimary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          phases[i].meta,
+                          style: uiText(
+                            context,
+                            size: 9.5,
+                            color: colors.textDim,
+                            weight: FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatPhaseDuration(double hoursDecimal) {
+  final total = (hoursDecimal * 60).round();
+  if (total < 60) return '${total}m';
+  final h = total ~/ 60;
+  final m = total % 60;
+  return '${h}h ${m.toString().padLeft(2, '0')}m';
+}
+
+class _DispatchAlertStrip extends StatelessWidget {
+  final String message;
+  final Color color;
+  final bool bold;
+
+  const _DispatchAlertStrip({
+    required this.message,
+    required this.color,
+    this.bold = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.11),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(Icons.warning_amber_rounded, size: 14, color: color),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: uiText(
+                context,
+                color: color,
+                size: 11,
+                weight: bold ? FontWeight.bold : FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1086,7 +1337,8 @@ class _CruiseFlFieldState extends ConsumerState<_CruiseFlField> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         EfbTextField(
-          label: 'CRUISE FLIGHT LEVEL (FL)',
+          label: 'CRUISE FL',
+          unitTag: 'FL',
           initialValue: currentFl.round().toString(),
           // Ignore an empty/partial entry so clearing the box to type a new
           // level doesn't jump to FL590; levels under FL100 are mid-typing.
