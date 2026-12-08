@@ -25,7 +25,7 @@ class _DispatchBannerState extends ConsumerState<DispatchBanner> {
     final (label, color, fg) = !d.isGo
         ? ('NO-GO', colors.error, Colors.white)
         : d.cautions.isNotEmpty
-        ? ('GO · CAUTION', colors.surface, colors.textPrimary)
+        ? ('GO · CAUTION', colors.accent, const Color(0xFF101012))
         : ('GO', colors.success, Colors.white);
     final allItems = [
       ...d.noGo.map((t) => (t, true)),
@@ -35,14 +35,18 @@ class _DispatchBannerState extends ConsumerState<DispatchBanner> {
     final items = compact ? allItems.take(1).toList() : allItems;
     final hidden = allItems.length - items.length;
 
-    // Flat, solid status block (same language as the METAR strip): the
-    // whole banner is the status colour, text sits on it.
-    final dim = d.isGo && d.cautions.isNotEmpty
-        ? colors.textDim
-        : fg.withValues(alpha: 0.8);
-    final neutral = d.isGo && d.cautions.isNotEmpty;
+    // Solid status block: the whole banner takes the solid status colour,
+    // while grouped telemetry pills sit on high-contrast dark chips.
+    final dim = fg.withValues(alpha: 0.78);
     // When dispatch is GO, the numbers the crew needs at a glance.
     final quick = d.isGo ? _quickFigures() : const <(String, String)>[];
+    final depFigures = quick
+        .where((e) => _depKeys.contains(e.$1))
+        .toList(growable: false);
+    final arrFigures = quick
+        .where((e) => _arrKeys.contains(e.$1))
+        .toList(growable: false);
+
     return GestureDetector(
       onTap: allItems.length > 1
           ? () => setState(() => _expanded = !_expanded)
@@ -50,86 +54,95 @@ class _DispatchBannerState extends ConsumerState<DispatchBanner> {
       child: Container(
         padding: EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: compact ? 8 : 11,
+          vertical: compact ? 8 : 10,
         ),
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(12),
-          border: neutral
-              ? Border.all(color: colors.dividerStrong, width: 1.2)
-              : null,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Icon(
-                  d.isGo
-                      ? (d.cautions.isEmpty
-                            ? Icons.check_circle
-                            : Icons.warning_amber_rounded)
-                      : Icons.block,
-                  size: 16,
-                  color: neutral ? colors.accent : fg,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'DISPATCH $label',
-                  style: uiText(
-                    context,
-                    size: 13,
-                    weight: FontWeight.w900,
-                    color: fg,
-                    letterSpacing: 1,
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        d.isGo
+                            ? (d.cautions.isEmpty
+                                  ? Icons.check_circle
+                                  : Icons.warning_amber_rounded)
+                            : Icons.block,
+                        size: 16,
+                        color: fg,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'DISPATCH $label',
+                        style: uiText(
+                          context,
+                          size: 13,
+                          weight: FontWeight.w900,
+                          color: fg,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Container(width: 1, height: 16, color: dim),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        // Clean compact GO: the quick figures sit right in this row.
+                        child: items.isEmpty && quick.isNotEmpty && compact
+                            ? _figures(context, quick, fg, dim)
+                            : Text(
+                                items.isEmpty
+                                    ? 'All fuel, weight, runway and weather checks passed.'
+                                    : [
+                                        ...items.map((i) => i.$1.toUpperCase()),
+                                        if (hidden > 0) '+$hidden MORE',
+                                      ].join('  ·  '),
+                                maxLines: compact ? 1 : 4,
+                                softWrap: true,
+                                overflow: compact
+                                    ? TextOverflow.ellipsis
+                                    : TextOverflow.visible,
+                                style: uiText(
+                                  context,
+                                  size: 11,
+                                  weight: FontWeight.w700,
+                                  color: fg,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                Container(width: 1, height: 16, color: dim),
-                const SizedBox(width: 12),
-                Expanded(
-                  // Clean GO: the quick figures sit right in this row, so
-                  // the banner is one strip.
-                  child: items.isEmpty && quick.isNotEmpty && compact
-                      ? _figures(context, quick, fg, dim)
-                      : Text(
-                          items.isEmpty
-                              ? 'All fuel, weight, runway and weather checks passed.'
-                              : [
-                                  ...items.map((i) => i.$1.toUpperCase()),
-                                  if (hidden > 0) '+$hidden MORE',
-                                ].join('  ·  '),
-                          maxLines: compact ? 1 : 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: uiText(
-                            context,
-                            size: 11,
-                            weight: FontWeight.w700,
-                            color: fg,
-                            letterSpacing: 0.4,
-                          ),
-                        ),
-                ),
+                if (quick.isNotEmpty && !compact) ...[
+                  const SizedBox(width: 12),
+                  _vSpeedTiles(context, quick),
+                ],
               ],
             ),
             if (quick.isNotEmpty && !compact) ...[
               const SizedBox(height: 8),
-              Container(height: 1, color: dim.withValues(alpha: 0.35)),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 16,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  _vSpeedTiles(context, quick),
-                  _figures(
-                    context,
-                    quick.where((e) => !_vKeys.contains(e.$1)).toList(),
-                    fg,
-                    dim,
-                  ),
-                ],
+              Container(height: 1, color: dim.withValues(alpha: 0.30)),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    if (depFigures.isNotEmpty) _groupChip(context, depFigures),
+                    if (arrFigures.isNotEmpty) _groupChip(context, arrFigures),
+                  ],
+                ),
               ),
             ],
           ],
@@ -139,9 +152,9 @@ class _DispatchBannerState extends ConsumerState<DispatchBanner> {
   }
 
   static const _vKeys = {'V1', 'VR', 'V2'};
+  static const _depKeys = {'DEP', 'TOW', 'FUEL', 'FL'};
+  static const _arrKeys = {'ARR', 'LW', 'VAPP', 'VTT'};
 
-  /// V1 / VR / V2 as big standalone tiles so the crew can read them from
-  /// across the flight deck.
   Widget _vSpeedTiles(BuildContext context, List<(String, String)> quick) {
     final colors = context.colors;
     return Row(
@@ -149,12 +162,12 @@ class _DispatchBannerState extends ConsumerState<DispatchBanner> {
       children: [
         for (final (k, v) in quick.where((e) => _vKeys.contains(e.$1)))
           Container(
-            margin: const EdgeInsets.only(right: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            margin: const EdgeInsets.only(left: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
               color: AppColors.dark.bg,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: colors.accent, width: 1.5),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: colors.accent, width: 1.2),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -168,15 +181,15 @@ class _DispatchBannerState extends ConsumerState<DispatchBanner> {
                     size: 11,
                     weight: FontWeight.w800,
                     color: colors.accent,
-                    letterSpacing: 1,
+                    letterSpacing: 0.8,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 Text(
                   v,
                   style: uiText(
                     context,
-                    size: 28,
+                    size: 16,
                     weight: FontWeight.w900,
                     color: Colors.white,
                   ),
@@ -185,6 +198,60 @@ class _DispatchBannerState extends ConsumerState<DispatchBanner> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _groupChip(BuildContext context, List<(String, String)> figures) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppColors.dark.bg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.12),
+          width: 1,
+        ),
+      ),
+      child: _figures(
+        context,
+        figures,
+        Colors.white,
+        Colors.white.withValues(alpha: 0.65),
+      ),
+    );
+  }
+
+  Widget _figureSpan(
+    BuildContext context,
+    String k,
+    String v,
+    Color fg,
+    Color dim,
+  ) {
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$k ',
+            style: uiText(
+              context,
+              size: 10,
+              weight: FontWeight.w700,
+              color: dim,
+              letterSpacing: 0.8,
+            ),
+          ),
+          TextSpan(
+            text: v,
+            style: uiText(
+              context,
+              size: 14,
+              weight: FontWeight.w900,
+              color: fg,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -198,32 +265,7 @@ class _DispatchBannerState extends ConsumerState<DispatchBanner> {
       spacing: 14,
       runSpacing: 6,
       children: [
-        for (final (k, v) in quick)
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: '$k ',
-                  style: uiText(
-                    context,
-                    size: 10,
-                    weight: FontWeight.w700,
-                    color: dim,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-                TextSpan(
-                  text: v,
-                  style: uiText(
-                    context,
-                    size: 14,
-                    weight: FontWeight.w900,
-                    color: fg,
-                  ),
-                ),
-              ],
-            ),
-          ),
+        for (final (k, v) in quick) _figureSpan(context, k, v, fg, dim),
       ],
     );
   }
@@ -244,14 +286,14 @@ class _DispatchBannerState extends ConsumerState<DispatchBanner> {
       ('V1', '${to.v1.round()}'),
       ('VR', '${to.vr.round()}'),
       ('V2', '${to.v2.round()}'),
+      if (depRwy != null) ('DEP', depRwy),
       ('TOW', t(w.tow)),
       ('FUEL', t(w.fuelOnBoard)),
       ('FL', fl.toString().padLeft(3, '0')),
-      if (depRwy != null) ('DEP', depRwy),
+      if (arrRwy != null) ('ARR', arrRwy),
       ('LW', t(w.lw)),
       ('VAPP', '${ldg.vapp.round()}'),
       ('VTT', '${ldg.vtt.round()}'),
-      if (arrRwy != null) ('ARR', arrRwy),
     ];
   }
 }
