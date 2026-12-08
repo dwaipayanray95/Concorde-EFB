@@ -579,9 +579,7 @@ class FlightPlanSection extends ConsumerWidget {
     return EfbCard(
       title: 'FLIGHT PLAN',
       icon: Icons.map_outlined,
-      right: source == FlightPlanSource.none
-          ? null
-          : _sourceBadge(context, source),
+      showHeader: false,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= 900;
@@ -763,6 +761,10 @@ class FlightPlanSection extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  if (source != FlightPlanSource.none) ...[
+                    const SizedBox(width: 10),
+                    _sourceBadge(context, source),
+                  ],
                   const SizedBox(width: 10),
                   Icon(
                     Icons.copy_all,

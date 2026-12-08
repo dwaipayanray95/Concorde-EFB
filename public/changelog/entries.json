@@ -1,5 +1,12 @@
 [
     {
+        "date": "2026-12-08",
+        "title": "v6.6.1 — Cleaner Card Headers",
+        "items": [
+            "Removed the recessed header strip and bottom divider line from cards, and removed the redundant headers on the Flight Plan and Cruise & Fuel Management cards"
+        ]
+    },
+    {
         "date": "2026-12-07",
         "title": "v6.6.0 — Climb and Descent Times by Altitude",
         "items": [

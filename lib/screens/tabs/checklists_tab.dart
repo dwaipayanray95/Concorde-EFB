@@ -253,20 +253,8 @@ class _ChecklistsTabState extends ConsumerState<ChecklistsTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Compact Integrated Titlebar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF141417) : const Color(0xFFEBEBEF),
-              border: Border(
-                bottom: BorderSide(
-                  color: colors.dividerStrong.withValues(
-                    alpha: isDark ? 0.5 : 0.7,
-                  ),
-                  width: 1.0,
-                ),
-              ),
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
             child: Row(
               children: [
                 Container(
@@ -330,7 +318,7 @@ class _ChecklistsTabState extends ConsumerState<ChecklistsTab> {
           ),
           Expanded(
             child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
               itemCount: currentItems.length,
               separatorBuilder: (context, index) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),

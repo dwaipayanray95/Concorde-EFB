@@ -8,6 +8,7 @@ class EfbCard extends StatelessWidget {
   final Widget? right;
   final Color? accentTop;
   final IconData? icon;
+  final bool showHeader;
 
   const EfbCard({
     super.key,
@@ -16,6 +17,7 @@ class EfbCard extends StatelessWidget {
     this.right,
     this.accentTop,
     this.icon,
+    this.showHeader = true,
   });
 
   @override
@@ -25,7 +27,6 @@ class EfbCard extends StatelessWidget {
 
     // Precision avionics chassis styling
     final cardBg = colors.resultsBg;
-    final titlebarBg = isDark ? const Color(0xFF141417) : const Color(0xFFEBEBEF);
     final borderColor = accentTop ?? colors.dividerStrong.withValues(alpha: isDark ? 0.7 : 0.85);
     final hasCustomAccent = accentTop != null;
 
@@ -49,52 +50,45 @@ class EfbCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Integrated Avionics Titlebar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-            decoration: BoxDecoration(
-              color: titlebarBg,
-              border: Border(
-                bottom: BorderSide(
-                  color: colors.dividerStrong.withValues(alpha: isDark ? 0.5 : 0.7),
-                  width: 1.0,
-                ),
-              ),
-            ),
-            child: Row(
-              children: [
-                // Signature Amber Instrument Indicator Pip
-                Container(
-                  width: 3,
-                  height: 12,
-                  margin: const EdgeInsets.only(right: 8),
-                  decoration: BoxDecoration(
-                    color: accentTop ?? colors.accent,
-                    borderRadius: BorderRadius.circular(1.5),
-                  ),
-                ),
-                if (icon != null) ...[
-                  Icon(icon, size: 14, color: accentTop ?? colors.accent),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: Text(
-                    title.toUpperCase(),
-                    style: uiText(
-                      context,
-                      size: 11,
-                      weight: FontWeight.w800,
-                      letterSpacing: 1.4,
-                      color: colors.textPrimary,
+          if (showHeader)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+              child: Row(
+                children: [
+                  // Signature Amber Instrument Indicator Pip
+                  Container(
+                    width: 3,
+                    height: 12,
+                    margin: const EdgeInsets.only(right: 8),
+                    decoration: BoxDecoration(
+                      color: accentTop ?? colors.accent,
+                      borderRadius: BorderRadius.circular(1.5),
                     ),
                   ),
-                ),
-                ?right,
-              ],
+                  if (icon != null) ...[
+                    Icon(icon, size: 14, color: accentTop ?? colors.accent),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: Text(
+                      title.toUpperCase(),
+                      style: uiText(
+                        context,
+                        size: 11,
+                        weight: FontWeight.w800,
+                        letterSpacing: 1.4,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  ?right,
+                ],
+              ),
             ),
-          ),
           Padding(
-            padding: const EdgeInsets.all(18),
+            padding: showHeader
+                ? const EdgeInsets.fromLTRB(18, 0, 18, 12)
+                : const EdgeInsets.fromLTRB(18, 12, 18, 12),
             child: child,
           ),
         ],

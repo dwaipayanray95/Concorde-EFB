@@ -35,27 +35,29 @@ class CruiseAndFuelSection extends ConsumerWidget {
     // acceleration up to ~M1.7 (roughly 2/3 of the accel phase).
     final reheatMin = 1.5 + mission.accel.timeH * 60 * 2 / 3;
 
-    return EfbCard(
-      title: 'CRUISE & FUEL MANAGEMENT',
-      icon: Icons.local_gas_station_outlined,
-      right: Tooltip(
-        message:
-            'Reset taxi, contingency, final reserve and extra fuel to defaults',
-        child: TextButton.icon(
-          onPressed: () => resetFuelInputs(ref),
-          icon: Icon(Icons.restart_alt, size: 16, color: colors.accent),
-          label: Text(
-            'RESET FUEL',
-            style: uiText(
-              context,
-              color: colors.accent,
-              size: 11,
-              weight: FontWeight.bold,
-              letterSpacing: 0.5,
-            ),
+    final resetFuelButton = Tooltip(
+      message:
+          'Reset taxi, contingency, final reserve and extra fuel to defaults',
+      child: TextButton.icon(
+        onPressed: () => resetFuelInputs(ref),
+        icon: Icon(Icons.restart_alt, size: 16, color: colors.accent),
+        label: Text(
+          'RESET FUEL',
+          style: uiText(
+            context,
+            color: colors.accent,
+            size: 11,
+            weight: FontWeight.bold,
+            letterSpacing: 0.5,
           ),
         ),
       ),
+    );
+
+    return EfbCard(
+      title: 'CRUISE & FUEL MANAGEMENT',
+      icon: Icons.local_gas_station_outlined,
+      showHeader: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -195,9 +197,15 @@ class CruiseAndFuelSection extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  Divider(color: colors.divider, thickness: 1),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: Divider(color: colors.divider, thickness: 1)),
+                      const SizedBox(width: 8),
+                      resetFuelButton,
+                    ],
+                  ),
+                  const SizedBox(height: 10),
                   _StatGroup(
                     stats: [
                       _StatEntry(

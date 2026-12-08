@@ -91,7 +91,7 @@ class _PerformanceCalculatorSectionState
         if (isNarrow) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [departureLeg, const SizedBox(height: 16), arrivalLeg],
+            children: [departureLeg, const SizedBox(height: 10), arrivalLeg],
           );
         }
 
@@ -186,21 +186,8 @@ class _LegCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Identity row
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF141417) : const Color(0xFFEBEBEF),
-              border: Border(
-                bottom: BorderSide(
-                  color: isFeasible
-                      ? colors.dividerStrong.withValues(
-                          alpha: isDark ? 0.5 : 0.7,
-                        )
-                      : colors.error.withValues(alpha: 0.5),
-                  width: isFeasible ? 1.0 : 1.5,
-                ),
-              ),
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
             child: Row(
               children: [
                 Container(
@@ -278,7 +265,7 @@ class _LegCard extends ConsumerWidget {
           // Everything below flows in one vertical stack: ICAO/runway +
           // wind, METAR, then the big weight/speeds/margin block.
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            padding: const EdgeInsets.fromLTRB(24, 10, 24, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

@@ -13,8 +13,8 @@ void main() {
 
       expect(tester.takeException(), isNull);
       // Route & Fuel sub-tab is active by default
-      expect(find.text('FLIGHT PLAN'), findsOneWidget);
-      expect(find.text('CRUISE & FUEL MANAGEMENT'), findsOneWidget);
+      expect(find.text('PLANNED DISTANCE (NM)'), findsOneWidget);
+      expect(find.text('RESET FUEL'), findsOneWidget);
       // Footer is now just the support card (desktop) / ad banner (mobile;
       // flutter_test runs as Android, where no ad loads without consent).
       expect(find.byType(AppFooter), findsOneWidget);

@@ -30,7 +30,7 @@ class _FlightPlannerTabState extends State<FlightPlannerTab> {
       children: [
         // Dispatch decision first, above the Planner / Performance selector.
         const DispatchBanner(),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
 
         // Authentic Cockpit MFD Bezel Segmented Softkey Strip (Full-width tabbed selector)
         Container(
@@ -70,7 +70,7 @@ class _FlightPlannerTabState extends State<FlightPlannerTab> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
 
         // Sub-tab content
         if (_activeSubTab == 0) ...[
@@ -81,9 +81,9 @@ class _FlightPlannerTabState extends State<FlightPlannerTab> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 FlightPlanSection(),
-                SizedBox(height: 20),
+                SizedBox(height: 10),
                 CruiseAndFuelSection(),
-                SizedBox(height: 20),
+                SizedBox(height: 12),
                 AppFooter(),
               ],
             ),
@@ -96,7 +96,7 @@ class _FlightPlannerTabState extends State<FlightPlannerTab> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 PerformanceCalculatorSection(),
-                SizedBox(height: 20),
+                SizedBox(height: 12),
                 AppFooter(),
               ],
             ),

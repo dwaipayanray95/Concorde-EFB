@@ -82,7 +82,7 @@ class _FlightMonitorSection extends StatelessWidget {
           const SizedBox(height: 12),
           const WifiLinkCard(),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
 
         AbsorbPointer(
           absorbing: !isLive,
@@ -129,7 +129,7 @@ class _CockpitLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: 16, width: 16);
+    const gap = SizedBox(height: 10, width: 14);
     final mfd = MfdStrip(
       t: t,
       totalFuelKg: totalFuelKg,
