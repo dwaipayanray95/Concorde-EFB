@@ -88,42 +88,7 @@ class CruiseAndFuelSection extends ConsumerWidget {
                       ),
                       const SizedBox(width: 16),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            EfbTextField(
-                              label: 'CRUISE FLIGHT LEVEL (FL)',
-                              initialValue: ref
-                                  .watch(cruiseFLProvider)
-                                  .round()
-                                  .toString(),
-                              // Ignore an empty/partial entry so clearing
-                              // the box to type a new level doesn't jump to
-                              // FL590; levels under FL100 are mid-typing.
-                              onChanged: (v) {
-                                final fl = double.tryParse(v);
-                                if (fl == null || fl < 100) return;
-                                ref
-                                    .read(cruiseFLProvider.notifier)
-                                    .set(fl, direction);
-                              },
-                              keyboardType: TextInputType.number,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Direction (auto): ${direction == "E"
-                                  ? "Eastbound"
-                                  : direction == "W"
-                                  ? "Westbound"
-                                  : "unknown"}. snap to Non-RVSM.',
-                              style: uiText(
-                                context,
-                                color: colors.textDim,
-                                size: 10,
-                              ),
-                            ),
-                          ],
-                        ),
+                        child: _CruiseFlField(direction: direction),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -215,16 +180,11 @@ class CruiseAndFuelSection extends ConsumerWidget {
                             'LW ${numFormat.format(weights.lw.round())} · ZFW ${numFormat.format(weights.zfw.round())}',
                       ),
                       // How long the fuel on board lasts: the flight (ETE)
-                      // plus the reserves at holding burn. Extra fuel shows
-                      // up as the margin.
+                      // plus the reserves at holding burn.
                       _StatEntry(
                         label: 'FUEL ENDURANCE',
                         value: _formatHoursMinutes(endurance.enduranceH),
                         valueColor: endurance.sufficient ? null : colors.error,
-                        subtext:
-                            'ETE ${_formatHoursMinutes(mission.totalTimeH)} + reserves '
-                            '${_formatHoursMinutes(endurance.requiredH - mission.totalTimeH)}'
-                            ' · margin ${_formatMargin(endurance.enduranceH - endurance.requiredH).toLowerCase()}',
                       ),
                       _StatEntry(
                         label: 'PASSENGERS',
@@ -262,19 +222,98 @@ class CruiseAndFuelSection extends ConsumerWidget {
                     : (endurance.sufficient ? 'FUEL OK' : 'FUEL SHORT'),
                 fuelOk: !isOverCapacity && endurance.sufficient,
               );
+              final notes = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Reheat safety: ~${reheatMin.round()} min planned reheat (takeoff + transonic), '
+                    '${ConcordeConstants.fuel.reheatMinutesCap} min cap.',
+                    style: uiText(
+                      context,
+                      color: reheatMin <= ConcordeConstants.fuel.reheatMinutesCap
+                          ? colors.textDim
+                          : colors.error,
+                      size: 12,
+                    ),
+                  ),
+                  if (mission.flCappedForDistance || mission.lowSupersonic)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        mission.lowSupersonic
+                            ? 'Sector too short for Mach 2 -- planned low supersonic at M${mission.cruiseMach.toStringAsFixed(2)} (speed limit at FL${mission.targetCruiseFl}).'
+                            : mission.selectedCruiseFl >=
+                                      ConcordeLogic.supersonicMinFl &&
+                                  !mission.supersonic
+                            ? 'Sector too short for supersonic cruise -- planned subsonic (M0.95) at FL${mission.targetCruiseFl}.'
+                            : 'Sector too short to reach FL${mission.selectedCruiseFl} -- planned at FL${mission.targetCruiseFl}.',
+                        style: uiText(context, color: colors.accent, size: 12),
+                      ),
+                    ),
+                  if (_alternateWarning(altStatus, altIcao, altNm)
+                      case final msg?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        msg,
+                        style: uiText(context, color: colors.accent, size: 12),
+                      ),
+                    ),
+                  if (!endurance.sufficient)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Fuel endurance is less than required ETE + reserves.',
+                        style: uiText(context, color: colors.error, size: 12),
+                      ),
+                    ),
+                  if (isOverCapacity)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Warning: this plan needs ${numFormat.format((totalFuel - ConcordeConstants.weights.fuelCapacityKg).round())} kg more fuel than '
+                        'the aircraft can carry (capacity ${numFormat.format(ConcordeConstants.weights.fuelCapacityKg)} kg). '
+                        'Reduce contingency/alternate/reserve, or plan a technical fuel stop.',
+                        style: uiText(
+                          context,
+                          color: colors.error,
+                          size: 12,
+                          weight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+
               // Phones / narrow windows: the fuel release strip goes under
               // the inputs instead of being squeezed beside them.
               if (constraints.maxWidth < 900) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [inputs, const SizedBox(height: 20), strip],
+                  children: [
+                    inputs,
+                    const SizedBox(height: 16),
+                    strip,
+                    const SizedBox(height: 12),
+                    notes,
+                  ],
                 );
               }
               return IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(flex: 3, child: inputs),
+                    Expanded(
+                      flex: 3,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          inputs,
+                          const SizedBox(height: 10),
+                          notes,
+                        ],
+                      ),
+                    ),
                     const SizedBox(width: 24),
                     VerticalDivider(
                       color: colors.divider,
@@ -287,68 +326,6 @@ class CruiseAndFuelSection extends ConsumerWidget {
                 ),
               );
             },
-          ),
-          const SizedBox(height: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Reheat safety: ~${reheatMin.round()} min planned reheat (takeoff + transonic), '
-                '${ConcordeConstants.fuel.reheatMinutesCap} min cap.',
-                style: uiText(
-                  context,
-                  color: reheatMin <= ConcordeConstants.fuel.reheatMinutesCap
-                      ? colors.textDim
-                      : colors.error,
-                  size: 12,
-                ),
-              ),
-              if (mission.flCappedForDistance || mission.lowSupersonic)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    mission.lowSupersonic
-                        ? 'Sector too short for Mach 2 -- planned low supersonic at M${mission.cruiseMach.toStringAsFixed(2)} (speed limit at FL${mission.targetCruiseFl}).'
-                        : mission.selectedCruiseFl >=
-                                  ConcordeLogic.supersonicMinFl &&
-                              !mission.supersonic
-                        ? 'Sector too short for supersonic cruise -- planned subsonic (M0.95) at FL${mission.targetCruiseFl}.'
-                        : 'Sector too short to reach FL${mission.selectedCruiseFl} -- planned at FL${mission.targetCruiseFl}.',
-                    style: uiText(context, color: colors.accent, size: 12),
-                  ),
-                ),
-              if (_alternateWarning(altStatus, altIcao, altNm) case final msg?)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    msg,
-                    style: uiText(context, color: colors.accent, size: 12),
-                  ),
-                ),
-              if (!endurance.sufficient)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Fuel endurance is less than required ETE + reserves.',
-                    style: uiText(context, color: colors.error, size: 12),
-                  ),
-                ),
-              if (isOverCapacity)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Warning: this plan needs ${numFormat.format((totalFuel - ConcordeConstants.weights.fuelCapacityKg).round())} kg more fuel than '
-                    'the aircraft can carry (capacity ${numFormat.format(ConcordeConstants.weights.fuelCapacityKg)} kg). '
-                    'Reduce contingency/alternate/reserve, or plan a technical fuel stop.',
-                    style: uiText(
-                      context,
-                      color: colors.error,
-                      size: 12,
-                      weight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-            ],
           ),
         ],
       ),
@@ -393,16 +370,6 @@ String _sourceLabel(FlightPlanSource source) => switch (source) {
   FlightPlanSource.manual => 'MANUAL ROUTE',
   FlightPlanSource.none => 'EFB PLAN',
 };
-
-/// "+12 MIN", "-1h 05m", "+0 MIN".
-String _formatMargin(double hours) {
-  final mins = (hours * 60).round();
-  final sign = mins < 0 ? '-' : '+';
-  final a = mins.abs();
-  return a < 60
-      ? '$sign$a MIN'
-      : '$sign${a ~/ 60}h ${(a % 60).toString().padLeft(2, '0')}m';
-}
 
 String _formatHoursMinutes(double hoursDecimal) {
   final total = (hoursDecimal * 60).round();
@@ -1100,4 +1067,105 @@ class _PerforatedEdgePainter extends CustomPainter {
       oldDelegate.color != color ||
       oldDelegate.fillColor != fillColor ||
       oldDelegate.isTop != isTop;
+}
+
+class _CruiseFlField extends ConsumerStatefulWidget {
+  final String? direction;
+
+  const _CruiseFlField({required this.direction});
+
+  @override
+  ConsumerState<_CruiseFlField> createState() => _CruiseFlFieldState();
+}
+
+class _CruiseFlFieldState extends ConsumerState<_CruiseFlField> {
+  String? _adjustmentNote;
+  double? _lastSetFl;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final currentFl = ref.watch(cruiseFLProvider);
+
+    ref.listen<double>(cruiseFLProvider, (prev, next) {
+      if (_lastSetFl != null && next != _lastSetFl && _adjustmentNote != null) {
+        setState(() {
+          _adjustmentNote = null;
+          _lastSetFl = null;
+        });
+      }
+    });
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        EfbTextField(
+          label: 'CRUISE FLIGHT LEVEL (FL)',
+          initialValue: currentFl.round().toString(),
+          // Ignore an empty/partial entry so clearing the box to type a new
+          // level doesn't jump to FL590; levels under FL100 are mid-typing.
+          onChanged: (v) {
+            final fl = double.tryParse(v);
+            if (fl == null || fl < 100) {
+              if (_adjustmentNote != null) {
+                setState(() {
+                  _adjustmentNote = null;
+                  _lastSetFl = null;
+                });
+              }
+              return;
+            }
+            ref.read(cruiseFLProvider.notifier).set(fl, widget.direction);
+            final snapped = ref.read(cruiseFLProvider);
+            setState(() {
+              _lastSetFl = snapped;
+              if (snapped.round() != fl.round()) {
+                final reason = fl > 590
+                    ? 'max ceiling FL590'
+                    : widget.direction == 'E'
+                    ? 'Eastbound Non-RVSM'
+                    : widget.direction == 'W'
+                    ? 'Westbound Non-RVSM'
+                    : 'Non-RVSM';
+                _adjustmentNote =
+                    'FL${fl.round()} → FL${snapped.round()} ($reason)';
+              } else {
+                _adjustmentNote = null;
+              }
+            });
+          },
+          keyboardType: TextInputType.number,
+        ),
+        if (_adjustmentNote != null) ...[
+          const SizedBox(height: 4),
+          Tooltip(
+            message: 'Adjusted to $_adjustmentNote',
+            child: Row(
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 13,
+                  color: colors.accent,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    _adjustmentNote!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: uiText(
+                      context,
+                      color: colors.accent,
+                      size: 10,
+                      weight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }
