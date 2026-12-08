@@ -34,7 +34,7 @@ class _FlightPlannerTabState extends State<FlightPlannerTab> {
 
         // Authentic Cockpit MFD Bezel Segmented Softkey Strip (Full-width tabbed selector)
         Container(
-          height: 40,
+          height: 42,
           decoration: BoxDecoration(
             color: colors.surface,
             borderRadius: BorderRadius.circular(6),
@@ -124,30 +124,33 @@ class _FlightPlannerTabState extends State<FlightPlannerTab> {
         hoverColor: isSelected ? null : colors.resultsBg.withValues(alpha: 0.4),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           alignment: Alignment.center,
           color: isSelected ? activeBg : Colors.transparent,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 14,
-                color: isSelected ? activeText : colors.textDim,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: uiText(
-                  context,
-                  size: 11,
-                  weight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                  color: isSelected ? activeText : colors.textSecondary,
-                  letterSpacing: 0.8,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 16,
+                  color: isSelected ? activeText : colors.textDim,
                 ),
-              ),
-            ],
+                const SizedBox(width: 10),
+                Text(
+                  label,
+                  style: uiText(
+                    context,
+                    size: 13,
+                    weight: isSelected ? FontWeight.w900 : FontWeight.w700,
+                    color: isSelected ? activeText : colors.textSecondary,
+                    letterSpacing: 2.4,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
