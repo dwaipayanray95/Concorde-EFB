@@ -1,6 +1,16 @@
 [
     {
         "date": "2026-12-08",
+        "title": "v6.6.3 \u2014 Performance & Cruise Fuel Redesign",
+        "items": [
+            "Performance Calculator cards now put takeoff/landing weights, V-speeds, and right-aligned runway requirements at the top, with a single-row ICAO/runway/wind control bar, squeezed METAR strip, and a color-coded collapsible strip for secondary details (while keeping NO-GO alerts always expanded)",
+            "Cruise & Fuel Management is split into a dispatch parameters card on the left and the standalone thermal fuel release strip on the right",
+            "Added inline unit tags (NM, FL, ICAO, KG, %) to inputs, moved the reheat safety status into a header pill next to Reset Fuel, replaced the summary strip with individual TOW/Endurance/Payload readout tiles, and added a 4-phase trip fuel breakdown (Sub Climb, Transonic, Cruise, Descent)",
+            "Cruise FL adjustments (ceiling clamp / Non-RVSM snap) now appear on demand with an alert indicator instead of static text"
+        ]
+    },
+    {
+        "date": "2026-12-08",
         "title": "v6.6.1 \u2014 Cleaner Card Headers",
         "items": [
             "Removed the recessed header strip and bottom divider line from cards, and removed the redundant headers on the Flight Plan and Cruise & Fuel Management cards"
