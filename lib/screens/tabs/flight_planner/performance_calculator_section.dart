@@ -187,7 +187,7 @@ class _LegCard extends ConsumerWidget {
         children: [
           // Identity row
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
             child: Row(
               children: [
                 Icon(
@@ -253,67 +253,152 @@ class _LegCard extends ConsumerWidget {
               ],
             ),
           ),
-          // Everything below flows in one vertical stack: ICAO/runway +
-          // wind, METAR, then the big weight/speeds/margin block.
+          // Results-first hierarchy: Hero telemetry (TOW/LW, V-speeds, runway
+          // margin) at top, followed by single-row ICAO+Runway+Wind and
+          // compact METAR strip.
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 10, 24, 14),
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                IntrinsicHeight(
-                  child: Row(
+                // 1. HERO RESULTS BLOCK (Weight, Runway Summary, V-Speeds)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.inputBg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: colors.divider,
+                      width: 1.0,
+                    ),
+                  ),
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        flex: 3,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _IcaoField(value: icao, onChanged: onIcaoChanged),
-                            const SizedBox(height: 16),
-                            _RunwaySelect(
-                              airport: airport,
-                              currentId: currentRunwayId,
-                              onChanged: onRunwayChanged,
-                              hasDeficit:
-                                  (feasibility != null &&
-                                  feasibility!.runwayLengthM <
-                                      feasibility!.requiredLengthMEst),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 20),
-                      Container(width: 1, color: colors.divider),
-                      const SizedBox(width: 20),
-                      // Matches the combined height of the stacked ICAO +
-                      // RUNWAY fields above (label + field, twice, plus
-                      // the gap between them) -- IntrinsicHeight can't
-                      // be queried via LayoutBuilder, so this is
-                      // measured by hand rather than derived at layout
-                      // time.
-                      Expanded(
-                        flex: 2,
-                        child: SizedBox(
-                          height: 148,
-                          child: Center(
-                            child: WindArrow(
-                              runwayHeading: runway?.heading.toDouble(),
-                              windDir: parsedWind.windDirDeg,
-                              windSpeedKt: parsedWind.windSpeedKt,
-                              windGustKt: parsedWind.windGustKt,
-                              color: colors.accent,
-                              size: 148,
-                              runwayLabel: runway?.id,
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        runSpacing: 4,
+                        children: [
+                          RichText(
+                            text: TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: numFormat.format(weightKg.round()),
+                                  style: uiText(
+                                    context,
+                                    size: 24,
+                                    weight: FontWeight.w900,
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: ' kg $weightLabel',
+                                  style: uiText(
+                                    context,
+                                    size: 12,
+                                    weight: FontWeight.w700,
+                                    color: colors.textDim,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
+                          if (feasibility != null)
+                            _HeroRunwaySummary(
+                              feasibility: feasibility!,
+                              isFeasible: isFeasible,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: speeds.entries.toList().asMap().entries.map((
+                          entry,
+                        ) {
+                          final idx = entry.key;
+                          final e = entry.value;
+                          return Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                right: idx < speeds.length - 1 ? 8 : 0,
+                              ),
+                              child: _SpeedChip(
+                                label: e.key,
+                                value: e.value.round().toString(),
+                                color: speedColor,
+                              ),
+                            ),
+                          );
+                        }).toList(),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 12),
+                // 2. SINGLE-ROW ICAO + RUNWAY + COMPACT WIND
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    SizedBox(
+                      width: 84,
+                      child: _IcaoField(value: icao, onChanged: onIcaoChanged),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _RunwaySelect(
+                        airport: airport,
+                        currentId: currentRunwayId,
+                        onChanged: onRunwayChanged,
+                        hasDeficit:
+                            (feasibility != null &&
+                            feasibility!.runwayLengthM <
+                                feasibility!.requiredLengthMEst),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      height: 40,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: colors.inputBg,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: colors.dividerStrong,
+                          width: 1.2,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          WindArrow(
+                            runwayHeading: runway?.heading.toDouble(),
+                            windDir: parsedWind.windDirDeg,
+                            windSpeedKt: parsedWind.windSpeedKt,
+                            windGustKt: parsedWind.windGustKt,
+                            color: colors.accent,
+                            size: 28,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            parsedWind.windSpeedKt != null
+                                ? '${parsedWind.windSpeedKt!.round()}KT'
+                                : 'VRB',
+                            style: uiText(
+                              context,
+                              size: 11,
+                              weight: FontWeight.w800,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                // 3. COMPACT METAR STRIP
                 _WeatherStrip(
                   metarStr: metarAsync.value ?? '',
                   runway: runway,
@@ -322,14 +407,8 @@ class _LegCard extends ConsumerWidget {
                   errorMessage: metarAsync.error?.toString(),
                   onRefresh: onRefreshMetar,
                 ),
-                const SizedBox(height: 14),
-                _RunwayConditionSelector(
-                  mode: conditionMode,
-                  resolved: feasibility?.condition,
-                  onChanged: onConditionChanged,
-                ),
                 if (feasibility != null && !feasibility!.windDataAvailable) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   Text(
                     'NO WIND DATA -- crosswind/tailwind limits not checked. '
                     'Verify the wind before dispatch.',
@@ -341,55 +420,22 @@ class _LegCard extends ConsumerWidget {
                     ),
                   ),
                 ],
-                const SizedBox(height: 20),
-                Divider(color: colors.divider, height: 1),
-                const SizedBox(height: 20),
-                RichText(
-                  text: TextSpan(
-                    children: [
-                      TextSpan(
-                        text: numFormat.format(weightKg.round()),
-                        style: uiText(
-                          context,
-                          size: 28,
-                          weight: FontWeight.w900,
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                      TextSpan(
-                        text: ' kg $weightLabel',
-                        style: uiText(
-                          context,
-                          size: 13,
-                          weight: FontWeight.w700,
-                          color: colors.textDim,
-                        ),
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 10),
+                // 4. RUNWAY CONDITION SELECTOR
+                _RunwayConditionSelector(
+                  mode: conditionMode,
+                  resolved: feasibility?.condition,
+                  onChanged: onConditionChanged,
                 ),
-                const SizedBox(height: 14),
-                Row(
-                  children: speeds.entries.map((e) {
-                    return Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 12),
-                        child: _SpeedChip(
-                          label: e.key,
-                          value: e.value.round().toString(),
-                          color: speedColor,
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
+                // 5. COLLAPSIBLE PERFORMANCE DETAILS / NO-GO BREAKDOWN
+                const SizedBox(height: 10),
                 _RunwayMarginText(
                   feasibility: feasibility,
                   isWeightFeasible: isWeightFeasible,
                   isFuelOver: isFuelOver,
                   maxWeightKg: maxWeightKg,
                   noReheatFeasible: noReheatFeasibility?.feasible ?? false,
+                  showHeadline: false,
                 ),
               ],
             ),
@@ -415,49 +461,35 @@ class _SpeedChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: colors.inputBg,
-        borderRadius: BorderRadius.circular(10),
+        color: colors.resultsBg,
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(
           color: colors.dividerStrong.withValues(alpha: 0.6),
-          width: 1.2,
+          width: 1.0,
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                label,
-                style: uiText(
-                  context,
-                  size: 10,
-                  weight: FontWeight.w700,
-                  color: colors.textDim,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              Text(
-                'KT',
-                style: uiText(
-                  context,
-                  size: 9,
-                  weight: FontWeight.w700,
-                  color: colors.textDim,
-                ),
-              ),
-            ],
+          Text(
+            label,
+            style: uiText(
+              context,
+              size: 10,
+              weight: FontWeight.w700,
+              color: colors.textDim,
+              letterSpacing: 0.5,
+            ),
           ),
-          const SizedBox(height: 2),
           Text(
             value,
             style: uiText(
               context,
-              size: 20,
+              size: 18,
               weight: FontWeight.w900,
               color: color,
             ),
@@ -476,46 +508,35 @@ class _IcaoField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'ICAO',
-          style: uiText(
-            context,
-            size: 10,
-            weight: FontWeight.w700,
-            color: colors.textDim,
-            letterSpacing: 0.5,
-          ),
+    return Container(
+      height: 40,
+      decoration: BoxDecoration(
+        color: colors.inputBg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: colors.dividerStrong, width: 1.2),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      alignment: Alignment.center,
+      child: TextField(
+        controller: TextEditingController(text: value)
+          ..selection = TextSelection.collapsed(offset: value.length),
+        onChanged: onChanged,
+        textCapitalization: TextCapitalization.characters,
+        textAlign: TextAlign.center,
+        style: uiText(
+          context,
+          size: 15,
+          weight: FontWeight.w700,
+          color: colors.textPrimary,
         ),
-        const SizedBox(height: 6),
-        Container(
-          decoration: BoxDecoration(
-            color: colors.inputBg,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: colors.dividerStrong, width: 1.5),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: TextField(
-            controller: TextEditingController(text: value)
-              ..selection = TextSelection.collapsed(offset: value.length),
-            onChanged: onChanged,
-            textCapitalization: TextCapitalization.characters,
-            style: uiText(
-              context,
-              size: 17,
-              weight: FontWeight.w700,
-              color: colors.textPrimary,
-            ),
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              isDense: true,
-              contentPadding: EdgeInsets.symmetric(vertical: 8),
-            ),
-          ),
+        decoration: InputDecoration(
+          border: InputBorder.none,
+          isDense: true,
+          contentPadding: EdgeInsets.zero,
+          hintText: 'ICAO',
+          hintStyle: uiText(context, size: 12, color: colors.textDim),
         ),
-      ],
+      ),
     );
   }
 }
@@ -540,44 +561,33 @@ class _RunwaySelect extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'RUNWAY',
+        if (hasDeficit) ...[
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              'LENGTH DEFICIT',
               style: uiText(
                 context,
-                size: 10,
-                weight: FontWeight.w700,
-                color: colors.textDim,
-                letterSpacing: 0.5,
+                size: 9,
+                weight: FontWeight.w900,
+                color: colors.error,
+                letterSpacing: 0.6,
               ),
             ),
-            if (hasDeficit)
-              Text(
-                'LENGTH DEFICIT',
-                style: uiText(
-                  context,
-                  size: 9,
-                  weight: FontWeight.w900,
-                  color: colors.error,
-                  letterSpacing: 0.6,
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 6),
+          ),
+          const SizedBox(height: 4),
+        ],
         Container(
           decoration: BoxDecoration(
             color: colors.inputBg,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: hasDeficit ? colors.error : colors.dividerStrong,
-              width: hasDeficit ? 1.8 : 1.5,
+              width: hasDeficit ? 1.8 : 1.2,
             ),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          height: 40,
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: currentId.isEmpty ? null : currentId,
@@ -690,10 +700,10 @@ class _WeatherStrip extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          padding: const EdgeInsets.fromLTRB(16, 10, 8, 12),
+          padding: const EdgeInsets.fromLTRB(12, 7, 8, 8),
           decoration: BoxDecoration(
             color: catBg,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(8),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -705,15 +715,15 @@ class _WeatherStrip extends StatelessWidget {
                     headline,
                     style: uiText(
                       context,
-                      size: 14,
+                      size: 13,
                       weight: FontWeight.w900,
                       color: catColor,
                       letterSpacing: 0.8,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Container(width: 1, height: 16, color: dimOnCat),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
+                  Container(width: 1, height: 14, color: dimOnCat),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       conditions,
@@ -734,9 +744,9 @@ class _WeatherStrip extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 5),
               Container(height: 1, color: dimOnCat.withValues(alpha: 0.35)),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               // Row 2: equal-width readouts so the strip never wraps
               // into ragged rows.
               Padding(
@@ -789,7 +799,7 @@ class _WeatherStrip extends StatelessWidget {
           ),
         ),
         if (metarStr.isNotEmpty) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 7),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -971,12 +981,54 @@ class _AnimatedRefreshButtonState extends State<_AnimatedRefreshButton>
   }
 }
 
-class _RunwayMarginText extends StatelessWidget {
+class _HeroRunwaySummary extends StatelessWidget {
+  final RunwayFeasibility feasibility;
+  final bool isFeasible;
+
+  const _HeroRunwaySummary({
+    required this.feasibility,
+    required this.isFeasible,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final reqRunway = numFormat.format(feasibility.requiredLengthMEst.round());
+    final availRunway = numFormat.format(feasibility.runwayLengthM.round());
+    final marginM =
+        (feasibility.runwayLengthM - feasibility.requiredLengthMEst).round();
+    final marginText = marginM >= 0 ? '+$marginM m' : '$marginM m';
+    final statusColor = !isFeasible || marginM < 0
+        ? colors.error
+        : (feasibility.marginal ? colors.mvfr : colors.success);
+
+    return RichText(
+      text: TextSpan(
+        style: uiText(context, size: 11, color: colors.textSecondary),
+        children: [
+          TextSpan(
+            text: '$reqRunway m req',
+            style: uiText(
+              context,
+              size: 11,
+              weight: FontWeight.w800,
+              color: statusColor,
+            ),
+          ),
+          TextSpan(text: ' / $availRunway m ($marginText)'),
+        ],
+      ),
+    );
+  }
+}
+
+class _RunwayMarginText extends StatefulWidget {
   final RunwayFeasibility? feasibility;
   final bool isWeightFeasible;
   final bool isFuelOver;
   final double maxWeightKg;
   final bool noReheatFeasible;
+  final bool showHeadline;
 
   const _RunwayMarginText({
     required this.feasibility,
@@ -984,13 +1036,26 @@ class _RunwayMarginText extends StatelessWidget {
     required this.isFuelOver,
     required this.maxWeightKg,
     this.noReheatFeasible = false,
+    this.showHeadline = true,
   });
+
+  @override
+  State<_RunwayMarginText> createState() => _RunwayMarginTextState();
+}
+
+class _RunwayMarginTextState extends State<_RunwayMarginText> {
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final f = feasibility;
+    final f = widget.feasibility;
+    final isWeightFeasible = widget.isWeightFeasible;
+    final isFuelOver = widget.isFuelOver;
+    final maxWeightKg = widget.maxWeightKg;
+    final noReheatFeasible = widget.noReheatFeasible;
+    final showHeadline = widget.showHeadline;
 
     // Collect all exceedances / decision barriers
     final violations = <String>[];
@@ -1155,30 +1220,185 @@ class _RunwayMarginText extends StatelessWidget {
 
     // FEASIBLE (WITHIN LIMITS) presentation
     final marginal = f?.marginal ?? false;
+    final narrow = f != null && !f.widthOk;
+    final hasCaution = marginal || narrow;
+
+    if (!showHeadline) {
+      final toneColor = hasCaution ? colors.mvfr : colors.success;
+      final summaryLabel = hasCaution
+          ? (marginal && narrow
+                ? 'PERF DETAILS · MARGINAL & NARROW RWY'
+                : marginal
+                ? 'PERF DETAILS · MARGINAL'
+                : 'PERF DETAILS · NARROW RWY')
+          : (noReheatFeasible
+                ? 'PERF DETAILS · NO REHEAT OK'
+                : 'PERF DETAILS · ALL CLEAR');
+      final factorTag = f != null
+          ? 'x${f.correctionFactor.toStringAsFixed(2)}'
+          : '';
+
+      return Container(
+        decoration: BoxDecoration(
+          color: toneColor.withValues(alpha: isDark ? 0.10 : 0.07),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: toneColor.withValues(alpha: isDark ? 0.45 : 0.55),
+            width: 1.0,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InkWell(
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      hasCaution
+                          ? Icons.warning_amber_rounded
+                          : Icons.check_circle_outline,
+                      size: 14,
+                      color: toneColor,
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        summaryLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: uiText(
+                          context,
+                          size: 10,
+                          weight: FontWeight.w800,
+                          color: toneColor,
+                          letterSpacing: 0.7,
+                        ),
+                      ),
+                    ),
+                    if (factorTag.isNotEmpty) ...[
+                      Text(
+                        factorTag,
+                        style: uiText(
+                          context,
+                          size: 10,
+                          weight: FontWeight.w700,
+                          color: colors.textDim,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    Icon(
+                      _expanded
+                          ? Icons.keyboard_arrow_up
+                          : Icons.keyboard_arrow_down,
+                      size: 16,
+                      color: toneColor,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_expanded) ...[
+              Container(
+                height: 1,
+                color: toneColor.withValues(alpha: 0.25),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (marginal)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          'CAUTION: MARGINAL -- LESS THAN '
+                          '${(ConcordeConstants.runway.marginalMarginFrac * 100).round()}% SPARE',
+                          style: uiText(
+                            context,
+                            size: 11,
+                            weight: FontWeight.w800,
+                            color: colors.mvfr,
+                          ),
+                        ),
+                      ),
+                    if (f != null)
+                      Text(
+                        _factorSummary(f),
+                        style: uiText(
+                          context,
+                          size: 10,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    if (narrow) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'CAUTION: NARROW RUNWAY (min ${ConcordeConstants.runway.minRunwayWidthFt.round()} ft)',
+                        style: uiText(
+                          context,
+                          size: 11,
+                          weight: FontWeight.w800,
+                          color: colors.mvfr,
+                        ),
+                      ),
+                    ],
+                    if (noReheatFeasible) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Takeoff possible without reheat',
+                        style: uiText(
+                          context,
+                          size: 11,
+                          weight: FontWeight.w700,
+                          color: colors.success,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        RichText(
-          text: TextSpan(
-            style: uiText(context, size: 12, color: colors.textSecondary),
-            children: [
-              const TextSpan(text: 'Runway required '),
-              TextSpan(
-                text: '$reqRunway m',
-                style: uiText(
-                  context,
-                  size: 12,
-                  weight: FontWeight.w800,
-                  color: marginal ? colors.mvfr : colors.success,
+        if (showHeadline) ...[
+          RichText(
+            text: TextSpan(
+              style: uiText(context, size: 12, color: colors.textSecondary),
+              children: [
+                const TextSpan(text: 'Runway required '),
+                TextSpan(
+                  text: '$reqRunway m',
+                  style: uiText(
+                    context,
+                    size: 12,
+                    weight: FontWeight.w800,
+                    color: marginal ? colors.mvfr : colors.success,
+                  ),
                 ),
-              ),
-              TextSpan(text: ' vs $availRunway m avail ($marginText)'),
-            ],
+                TextSpan(text: ' vs $availRunway m avail ($marginText)'),
+              ],
+            ),
           ),
-        ),
+        ],
         if (marginal) ...[
-          const SizedBox(height: 4),
+          if (showHeadline) const SizedBox(height: 4),
           Text(
             'CAUTION: MARGINAL -- LESS THAN '
             '${(ConcordeConstants.runway.marginalMarginFrac * 100).round()}% SPARE',
@@ -1191,7 +1411,7 @@ class _RunwayMarginText extends StatelessWidget {
           ),
         ],
         if (f != null) ...[
-          const SizedBox(height: 4),
+          if (showHeadline || marginal) const SizedBox(height: 4),
           Text(
             _factorSummary(f),
             style: uiText(context, size: 10, color: colors.textSecondary),
